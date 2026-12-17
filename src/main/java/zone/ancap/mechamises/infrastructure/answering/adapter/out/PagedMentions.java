@@ -7,16 +7,17 @@ import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import org.jdbi.v3.core.Handle;
 import org.jdbi.v3.core.Jdbi;
+import zone.ancap.mechamises.application.answering.port.in.Operations;
 import zone.ancap.mechamises.application.answering.port.out.MentionSource;
 import zone.ancap.mechamises.application.answering.port.out.ReadingAllowance;
 import zone.ancap.mechamises.domain.answering.PostId;
 
 /** Each page and its checkpoint commit together. Only complete windows enter the work queue. */
-public record PagedMentions(XMentions x, Jdbi db, JdbiInbox inbox, ReadingAllowance budget, Clock clock)
+public record PagedMentions(XMentions x, Jdbi db, JdbiInbox inbox, ReadingAllowance budget, Clock clock, Operations ops)
         implements MentionSource {
     private static final String ACCOUNT = "(SELECT account_id FROM current_bot)";
 
-    private record Window(long id, Optional<PostId> since, String token, Instant end) {}
+    private record Window(long id, Optional<PostId> since, String token, Instant end, int size, String start) {}
 
     @Override
     public boolean isConnected() {
@@ -25,10 +26,12 @@ public record PagedMentions(XMentions x, Jdbi db, JdbiInbox inbox, ReadingAllowa
 
     @Override
     public void fetch() {
-        for (int i = 0; i < 5 && budget.mayRead(); i++) {
-            Window window = db.inTransaction(this::resume);
+        var policy = ops.current();
+        for (int i = 0; i < policy.pagesPerRound() && budget.mayRead(); i++) {
+            if (ops.current().stopped() || !ops.current().polling()) return;
+            Window window = db.inTransaction(h -> resume(h, policy.pageSize(), policy.maxAgeHours()));
             try {
-                var page = x.page(window.since(), window.token(), window.end(), 100);
+                var page = x.page(window.since(), window.token(), window.end(), window.size(), window.start());
                 db.useTransaction(h -> save(h, window, page));
                 if (page.next() == null) return;
             } catch (RuntimeException failure) {
@@ -38,7 +41,7 @@ public record PagedMentions(XMentions x, Jdbi db, JdbiInbox inbox, ReadingAllowa
         }
     }
 
-    private Window resume(Handle h) {
+    private Window resume(Handle h, int pageSize, int hours) {
         h.execute("INSERT OR IGNORE INTO polling_state (x_account_id,since_id) SELECT " + ACCOUNT
                 + ",(SELECT id FROM active_mention ORDER BY CAST(id AS INTEGER) DESC LIMIT 1)");
         h.execute(
@@ -46,9 +49,11 @@ public record PagedMentions(XMentions x, Jdbi db, JdbiInbox inbox, ReadingAllowa
                         + ACCOUNT + " AND poll_id IS NULL",
                 clock.millis());
         h.execute(
-                "UPDATE polling_state SET poll_id=last_insert_rowid(),started_at=? WHERE x_account_id=" + ACCOUNT
-                        + " AND poll_id IS NULL",
-                clock.millis());
+                "UPDATE polling_state SET poll_id=last_insert_rowid(),started_at=?,page_size=?,lower_bound=? WHERE x_account_id="
+                        + ACCOUNT + " AND poll_id IS NULL",
+                clock.millis(),
+                pageSize,
+                x.startOfConnection(hours));
         return h.createQuery("SELECT * FROM polling_state WHERE x_account_id=" + ACCOUNT)
                 .map((r, c) -> new Window(
                         r.getLong("poll_id"),
@@ -56,7 +61,9 @@ public record PagedMentions(XMentions x, Jdbi db, JdbiInbox inbox, ReadingAllowa
                         r.getString("next_token"),
                         Instant.ofEpochMilli(r.getLong("started_at"))
                                 .truncatedTo(ChronoUnit.SECONDS)
-                                .minusSeconds(10)))
+                                .minusSeconds(10),
+                        r.getInt("page_size"),
+                        r.getString("lower_bound")))
                 .one();
     }
 

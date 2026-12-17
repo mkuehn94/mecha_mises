@@ -196,7 +196,8 @@ class XMentionsTest {
         var clock = Clock.fixed(NOW, ZoneOffset.UTC);
         var inbox = new JdbiInbox(db, clock);
         var allowance = new java.util.concurrent.atomic.AtomicInteger(1);
-        var source = new PagedMentions(mentions, db, inbox, () -> allowance.getAndDecrement() > 0, clock);
+        var ops = new JdbiOperations(db, true, java.time.Duration.ofSeconds(60), java.time.Duration.ofHours(1));
+        var source = new PagedMentions(mentions, db, inbox, () -> allowance.getAndDecrement() > 0, clock, ops);
         body = """
         {"data":[{"id":"1003","author_id":"42","text":"c"}],"meta":{"next_token":"part2"}}""";
         source.fetch();
@@ -207,7 +208,7 @@ class XMentionsTest {
         status = 200;
         body = """
         {"data":[{"id":"1002","author_id":"42","text":"b"},{"id":"1001","author_id":"42","text":"a"}]}""";
-        var resumed = new PagedMentions(mentions, db, inbox, () -> true, clock);
+        var resumed = new PagedMentions(mentions, db, inbox, () -> true, clock, ops);
         resumed.fetch();
         assertThat(requests.getLast()).contains("pagination_token=part2");
         assertThat(inbox.waiting()).extracting(m -> m.id().value()).containsExactly("1001", "1002", "1003");

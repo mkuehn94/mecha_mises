@@ -63,7 +63,9 @@ class XRepliesTest {
                 expenses,
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 TestDatabase.create(),
-                () -> true);
+                () -> true,
+                new JdbiOperations(
+                        TestDatabase.create(), true, java.time.Duration.ofSeconds(60), java.time.Duration.ofHours(1)));
     }
 
     @AfterEach
