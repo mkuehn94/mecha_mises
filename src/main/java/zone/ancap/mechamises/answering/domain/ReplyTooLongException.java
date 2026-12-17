@@ -1,0 +1,9 @@
+package zone.ancap.mechamises.answering.domain;
+
+/** A text was proposed as a reply but exceeds the length a reply may have. */
+public class ReplyTooLongException extends RuntimeException {
+
+    public ReplyTooLongException(int length, int maxLength) {
+        super("The reply has %d characters, but at most %d are allowed".formatted(length, maxLength));
+    }
+}

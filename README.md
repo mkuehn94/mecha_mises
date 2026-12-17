@@ -1,0 +1,68 @@
+# Mecha Mises
+
+A bot that answers libertarian questions on X: factual, to the point, grounded in a wiki of libertarian
+literature, and posted only after a human has approved the reply.
+
+**Status:** early. The application starts, the architecture rules are in place, and the `answering` domain
+knows drafts and their approval lifecycle. It does not talk to X, the wiki or a language model yet.
+
+## Requirements
+
+- Java 25. Newer versions run the tests, but the code formatter fails on Java 27, so `./mvnw verify` needs 25.
+- Docker, to build and run the container image
+
+## Commands
+
+| What                                   | Command                              |
+|----------------------------------------|--------------------------------------|
+| Run the tests                          | `./mvnw test`                        |
+| Format the code                        | `./mvnw spotless:apply`              |
+| Run every check and build the jar      | `./mvnw verify`                      |
+| Start the application                  | `./mvnw spring-boot:run`             |
+| Build the container image              | `./mvnw verify && docker build -t mecha-mises .` |
+
+Once started, the application reports its health at `http://localhost:8080/mecha_mises/actuator/health`.
+
+## Configuration
+
+Settings come from environment variables. Secrets are never committed; for local work they go in `.env`,
+which git ignores.
+
+| Variable                   | Default        | Meaning                                              |
+|----------------------------|----------------|------------------------------------------------------|
+| `MECHA_MISES_PORT`         | `8080`         | Port the application listens on                      |
+| `MECHA_MISES_CONTEXT_PATH` | `/mecha_mises` | Path under which the application is served           |
+
+## Architecture
+
+The code follows Domain-Driven Design with a hexagonal (ports and adapters) layout. Each package directly
+under `zone.ancap.mechamises` is a bounded context:
+
+| Context     | Responsibility                                                                        |
+|-------------|---------------------------------------------------------------------------------------|
+| `answering` | The core: from a mention to a decision, a draft, human approval and the posted reply  |
+| `knowledge` | Looks up what the literature says; the wiki and how it is reached are adapter details |
+| `inference` | Asks a language model to produce text and reports the cost                            |
+| `policy`    | Limits, budgets, the system prompt and the rules the operator sets                    |
+| `audit`     | The record of every call to an outside service, and how long it is kept               |
+| `admin`     | The operator's web interface                                                          |
+
+Inside a context, code lives in one of three layers:
+
+- `domain`: the model and its rules, in plain Java without any framework
+- `application`: the use cases, which reach the outside world only through ports
+- `adapter`: everything that talks to the outside world
+
+Four rules keep this honest, and a build fails when one is broken:
+
+1. The domain depends only on the JDK and on itself.
+2. The domain of one context is never built on the domain of another.
+3. Use cases never call an adapter directly.
+4. Contexts never depend on each other in a circle.
+
+The rules live in `src/test/java/zone/ancap/mechamises/architecture`. `HexagonalArchitectureTest` proves
+that each rule catches the mistake it exists for; `ArchitectureTest` applies the rules to the real code.
+
+## Licence
+
+[BSD Zero Clause](LICENSE): use it for anything, no conditions.

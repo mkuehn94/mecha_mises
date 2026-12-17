@@ -1,0 +1,18 @@
+# Build output
+target/
+
+# Local secrets and local data: never committed
+.env
+*.db
+
+# Maven wrapper downloads
+.mvn/wrapper/maven-wrapper.jar
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath

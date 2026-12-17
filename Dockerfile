@@ -1,0 +1,20 @@
+# Runtime image for Mecha Mises.
+# The jar is built outside Docker, so build it first:  ./mvnw verify && docker build -t mecha-mises .
+
+# Stage 1: split the jar into layers, so that a code change does not rebuild the layer holding the dependencies.
+FROM eclipse-temurin:25-jre AS layers
+WORKDIR /layers
+COPY target/mecha-mises.jar application.jar
+RUN java -Djarmode=tools -jar application.jar extract --layers --destination extracted
+
+# Stage 2: the image that runs. Layers are copied from the least to the most often changed.
+FROM eclipse-temurin:25-jre
+RUN useradd --system --user-group --home-dir /app --create-home mecha
+WORKDIR /app
+USER mecha
+COPY --from=layers /layers/extracted/dependencies/ ./
+COPY --from=layers /layers/extracted/spring-boot-loader/ ./
+COPY --from=layers /layers/extracted/snapshot-dependencies/ ./
+COPY --from=layers /layers/extracted/application/ ./
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "application.jar"]

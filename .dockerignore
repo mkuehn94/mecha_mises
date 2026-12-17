@@ -1,0 +1,3 @@
+# The image needs nothing but the built jar. Everything else, secrets included, stays out of the build.
+*
+!target/mecha-mises.jar

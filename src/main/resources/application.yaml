@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: mecha-mises
+
+server:
+  port: ${MECHA_MISES_PORT:8080}
+  servlet:
+    # The application is served under a path of a shared domain, for example ancap.zone/mecha_mises.
+    context-path: ${MECHA_MISES_CONTEXT_PATH:/mecha_mises}
