@@ -43,6 +43,19 @@ which git ignores.
 | `POLLING_ENABLED`          | `true`         | Whether the bot looks for new mentions              |
 | `TOKEN_ENCRYPTION_KEY`     |                | Encrypts X's tokens in the database, at least 32 random characters |
 
+## Releasing
+
+Push a version tag, and GitHub runs all checks, publishes the image to `ghcr.io` and deploys it:
+
+```
+git tag v0.1.0
+git push origin main v0.1.0
+```
+
+If the new version does not become healthy within a minute, the server returns to the old one with its old database.
+A new server is prepared once with `deploy/setup-server.sh`. The private half of the key given to it belongs in the
+secret `DEPLOY_SSH_KEY` of the GitHub environment `production`, which should require the approval of the owner. After a change to `deploy/deploy-mecha-mises`, run the setup again.
+
 ## Architecture
 
 The code follows Domain-Driven Design with a hexagonal (ports and adapters) layout. Each package directly

@@ -1,5 +1,5 @@
 # Runs on every commit: formatting, tests, architecture rules, and a trial build of the container image.
-# Nothing is published or deployed here. Deployment happens only from a release tag (added in a later stage).
+# Nothing is published or deployed here. Deployment happens only from a release tag (see release.yml).
 name: CI
 
 on:

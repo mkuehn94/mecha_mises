@@ -1,0 +1,77 @@
+#!/bin/bash
+# Replaces the running bot with a released version, and returns to the old one if the new one does not become healthy.
+# Runs on the server as root. GitHub may start it, but only with a version number.
+#
+# Usage: deploy-mecha-mises v1.2.3 < registry-token
+set -euo pipefail
+
+IMAGE=ghcr.io/mkuehn94/mecha_mises
+NAME=mecha-mises
+HOME_DIR=/opt/mecha_mises
+PORT=8097
+HEALTH_URL=http://127.0.0.1:$PORT/mecha_mises/actuator/health
+APP_USER=10001
+
+version=${1:-}
+if [[ ! $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Expected a version such as v1.2.3" >&2
+    exit 2
+fi
+
+# Two deployments at once would get in each other's way.
+exec 9> "$HOME_DIR/deploy.lock"
+flock --nonblock 9 || { echo "Another deployment is running" >&2; exit 1; }
+
+# The token is valid only while the release runs, so the login is not kept.
+DOCKER_CONFIG=$(mktemp -d)
+export DOCKER_CONFIG
+trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+docker login "${IMAGE%%/*}" --username github --password-stdin > /dev/null 2>&1
+docker pull --quiet "$IMAGE:$version"
+
+is_healthy() {
+    for _ in $(seq 60); do
+        curl --fail --silent --output /dev/null "$HEALTH_URL" && return 0
+        sleep 1
+    done
+    return 1
+}
+
+roll_back() {
+    trap - ERR
+    echo "$version did not work. Returning to the old version" >&2
+    docker logs --tail 50 "$NAME" >&2 || true
+    docker rm --force "$NAME" > /dev/null 2>&1 || true
+    rm -rf "$HOME_DIR/data"
+    mv "$HOME_DIR/data.before" "$HOME_DIR/data"
+    docker rename "$NAME-before" "$NAME"
+    docker start "$NAME" > /dev/null
+    exit 1
+}
+
+docker network inspect "$NAME" > /dev/null 2>&1 || docker network create "$NAME" > /dev/null
+
+# The old container and a copy of its database stay until the new version has proven itself.
+docker rm --force "$NAME-before" > /dev/null 2>&1 || true
+rm -rf "$HOME_DIR/data.before"
+docker stop "$NAME" > /dev/null
+cp --archive "$HOME_DIR/data" "$HOME_DIR/data.before"
+docker rename "$NAME" "$NAME-before"
+trap roll_back ERR
+
+chown --recursive "$APP_USER:$APP_USER" "$HOME_DIR/data"
+# The container is locked in, whatever is inside the image: no root, no extra rights, a read-only system, its own
+# network, and a fixed share of the machine. Of the server's files, it sees only its data folder.
+docker run --detach --name "$NAME" --restart unless-stopped \
+    --user "$APP_USER:$APP_USER" --cap-drop ALL --security-opt no-new-privileges \
+    --read-only --tmpfs /tmp:exec \
+    --network "$NAME" --memory 1g --cpus 1 --pids-limit 300 \
+    --publish "127.0.0.1:$PORT:8080" \
+    --env-file "$HOME_DIR/secrets.env" \
+    --volume "$HOME_DIR/data:/data" \
+    "$IMAGE:$version" > /dev/null
+is_healthy
+
+trap - ERR
+docker rm "$NAME-before" > /dev/null
+echo "$version is running"

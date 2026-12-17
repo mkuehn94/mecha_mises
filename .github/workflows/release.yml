@@ -1,0 +1,75 @@
+# Runs when a version tag such as v1.2.3 is pushed: all checks, then the image goes to the registry and the server.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions: {}
+
+# One release at a time, and never stop one halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/mkuehn94/mecha_mises
+  SERVER: ancap.zone
+  # The server's public host key, so that the deployment cannot be sent to an impostor.
+  SERVER_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIsqUA0aS6jX2OKH8uWsRsfeVcSjtbvKLP7UY5PEkRKL
+
+jobs:
+  release:
+    name: Check and publish
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Check formatting
+        run: ./mvnw --batch-mode --no-transfer-progress spotless:check
+
+      - name: Run tests and architecture rules, build the jar
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+      - name: Publish the container image
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --tag "$IMAGE:$GITHUB_REF_NAME" .
+          docker push "$IMAGE:$GITHUB_REF_NAME"
+
+  # The key is stored in the environment "production". GitHub hands it out only after the owner approved the release.
+  deploy:
+    name: Deploy
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    permissions:
+      packages: read
+    steps:
+      # The key can only start the deploy script on the server. The script returns to the old version on failure.
+      - name: Deploy to the server
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077 && echo "$DEPLOY_SSH_KEY" > ~/.ssh/deploy)
+          echo "$SERVER $SERVER_KEY" > ~/.ssh/known_hosts
+          echo "$TOKEN" | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            "mecha-deploy@$SERVER" "$GITHUB_REF_NAME"
