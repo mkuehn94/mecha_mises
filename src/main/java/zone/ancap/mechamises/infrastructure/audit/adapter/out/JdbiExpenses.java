@@ -25,7 +25,7 @@ public class JdbiExpenses implements Expenses {
     @Override
     public void record(Expense expense) {
         jdbi.useHandle(handle -> handle.createUpdate(
-                        "INSERT INTO expense (category, nano_usd, spent_at) VALUES (:category, :nanoUsd, :at)")
+                        "INSERT INTO expense (x_account_id, category, nano_usd, spent_at) VALUES ((SELECT account_id FROM current_bot), :category, :nanoUsd, :at)")
                 .bind("category", expense.category().name())
                 .bind("nanoUsd", toNanoUsd(expense.usd()))
                 .bind("at", expense.at().toEpochMilli())
