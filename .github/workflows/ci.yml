@@ -37,7 +37,22 @@ jobs:
         run: mvn --batch-mode --no-transfer-progress spotless:check
 
       - name: Run tests and architecture rules, build the jar
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: mvn --batch-mode --no-transfer-progress clean verify
+
+      - name: Run domain and application mutation tests
+        run: mvn --batch-mode --no-transfer-progress org.pitest:pitest-maven:mutationCoverage
+
+      - name: Archive quality reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ github.sha }}
+          path: |
+            target/surefire-reports/
+            target/site/jacoco/
+            target/pmd.xml
+            target/pit-reports/
+          if-no-files-found: error
 
       - name: Build the container image (not pushed)
         run: docker build --tag mecha-mises:ci .

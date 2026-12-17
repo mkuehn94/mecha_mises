@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<ruleset name="Readability" xmlns="http://pmd.sourceforge.net/ruleset/2.0.0">
+    <description>Methods and constructors must stay at or below ten points.</description>
+    <rule ref="category/java/design.xml/CognitiveComplexity">
+        <properties>
+            <property name="reportLevel" value="11"/>
+        </properties>
+    </rule>
+</ruleset>
