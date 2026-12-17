@@ -1,7 +1,14 @@
 package zone.ancap.mechamises.application.knowledge.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -72,6 +79,46 @@ class FindPassagesTest {
     @Test
     void findsNothingWhenTheWikiHasNoHits() {
         assertThat(findPassages.matching("qqzzxxy")).isEmpty();
+    }
+
+    @Test
+    void checksAvailabilityWithoutFetchingContent() {
+        Wiki remote = mock(Wiki.class);
+        var failure = new WikiUnavailableException("offline", new IOException());
+        doThrow(failure).when(remote).checkAvailable();
+
+        var search = new FindPassages(remote, 3, Set.of());
+        assertThatThrownBy(search::checkAvailable).isSameAs(failure);
+        verify(remote).checkAvailable();
+        verifyNoMoreInteractions(remote);
+    }
+
+    @Test
+    void doesNotReadFilteredOrExcessPages() {
+        Wiki remote = mock(Wiki.class);
+        when(remote.search("labor", 4))
+                .thenReturn(List.of(
+                        new SearchHit("ignored", "Index", "Sources", "source"),
+                        hit("Core idea"),
+                        new SearchHit("excess", "Other page", "More", "extra")));
+        when(remote.page(PATH)).thenReturn(new WikiPage("# Minimum wage\n## Core idea\nA floor."));
+        var search = new FindPassages(remote, 1, Set.of("Sources"));
+
+        assertThat(search.matching("labor")).containsExactly(new Passage("Minimum wage", "Core idea", "A floor."));
+        verify(remote).search("labor", 4);
+        verify(remote).page(PATH);
+        verifyNoMoreInteractions(remote);
+    }
+
+    @Test
+    void doesNotSilentlyReplaceAnUnavailablePageWithASnippet() {
+        Wiki remote = mock(Wiki.class);
+        var failure = new WikiUnavailableException("offline");
+        when(remote.search("labor", 4)).thenReturn(List.of(hit("Core idea")));
+        when(remote.page(PATH)).thenThrow(failure);
+        var search = new FindPassages(remote, 1, Set.of());
+
+        assertThatThrownBy(() -> search.matching("labor")).isSameAs(failure);
     }
 
     private static SearchHit hit(String heading) {
