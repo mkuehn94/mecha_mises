@@ -980,14 +980,6 @@ components:
         attempt: {type: integer, format: int64}
         models: {type: [string, 'null'], description: Tatsächlich abgerechnete Modell-IDs}
         usd: {type: [number, 'null'], description: Summe der erfassten Kosten dieses Schritts}
-        models:
-          anyOf:
-          - {type: string}
-          - {type: 'null'}
-        usd:
-          anyOf:
-          - {type: number}
-          - {type: 'null'}
     Page:
       type: object
       properties:
