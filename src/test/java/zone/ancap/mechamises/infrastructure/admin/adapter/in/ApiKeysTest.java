@@ -103,6 +103,31 @@ class ApiKeysTest {
         mvc.perform(get("/api/v1/keys").header("Authorization", auth)).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void settingsAndPersonaRespectScopesAndValidation() throws Exception {
+        String auth = bearer(Permission.CONFIGURE, Permission.READ);
+        mvc.perform(get("/api/v1/settings").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.MOST_TRIES").isNumber());
+        mvc.perform(post("/api/v1/settings")
+                        .header("Authorization", auth)
+                        .contentType("application/json")
+                        .content("{\"MOST_TRIES\":0}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/persona")
+                        .header("Authorization", auth)
+                        .contentType("application/json")
+                        .content("{\"PERSONA\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/persona").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.RULES").isString());
+        mvc.perform(get("/api/v1/x/status").header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.configured").value(true));
+        mvc.perform(post("/api/v1/x/disconnect").header("Authorization", auth)).andExpect(status().isForbidden());
+    }
+
     private String bearer(Permission... permissions) {
         return "Bearer "
                 + keys.create(

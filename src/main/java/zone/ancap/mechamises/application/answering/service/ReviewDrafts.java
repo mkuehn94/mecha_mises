@@ -12,6 +12,7 @@ import zone.ancap.mechamises.domain.answering.Draft.Status;
 import zone.ancap.mechamises.domain.answering.DraftId;
 import zone.ancap.mechamises.domain.answering.Operator;
 import zone.ancap.mechamises.domain.answering.Reply;
+import zone.ancap.mechamises.domain.answering.ReplyText;
 
 /**
  * Use case: an operator decides about drafts, and approved drafts are posted.
@@ -40,11 +41,26 @@ public class ReviewDrafts {
         return drafts.open();
     }
 
-    /** Approves a draft and posts it. Does nothing if it is posted already. */
-    public synchronized void post(DraftId id, Operator operator) {
+    public synchronized void edit(DraftId id, Operator actor, int version, String text) {
         try (var session = AccountSession.use()) {
             expireOverdue();
             Draft draft = get(id);
+            draft.checkVersion(version);
+            ReplyText replacement = ReplyText.fitting(text, settings.current().maxReplyLength());
+            drafts.save(draft.edit(replacement, actor, clock.instant()));
+        }
+    }
+
+    /** Approves a draft and posts it. Does nothing if it is posted already. */
+    public void post(DraftId id, Operator operator) {
+        post(id, operator, 0);
+    }
+
+    public synchronized void post(DraftId id, Operator operator, int version) {
+        try (var session = AccountSession.use()) {
+            expireOverdue();
+            Draft draft = get(id);
+            draft.checkVersion(version);
             if (draft.status() instanceof Status.Posted) {
                 return;
             }
@@ -60,10 +76,15 @@ public class ReviewDrafts {
     }
 
     /** Denies a draft for good. If an earlier try to post it got through after all, records that instead. */
-    public synchronized void deny(DraftId id, Operator operator) {
+    public void deny(DraftId id, Operator operator) {
+        deny(id, operator, 0);
+    }
+
+    public synchronized void deny(DraftId id, Operator operator, int version) {
         try (var session = AccountSession.use()) {
             expireOverdue();
             Draft draft = get(id);
+            draft.checkVersion(version);
             Optional<Reply> earlierReply = draft.status() instanceof Status.Approved
                     ? publisher.findReplyTo(draft.mention(), draft.text())
                     : Optional.empty();
@@ -72,12 +93,10 @@ public class ReviewDrafts {
     }
 
     public synchronized void expireOverdue() {
-        try (var session = AccountSession.use()) {
-            for (Draft draft : drafts.open()) {
-                Draft checked = draft.expireIfOverdue(settings.current().reviewPeriod(), clock.instant());
-                if (!checked.equals(draft)) {
-                    drafts.save(checked);
-                }
+        for (Draft draft : drafts.open()) {
+            Draft checked = draft.expireIfOverdue(settings.current().reviewPeriod(), clock.instant());
+            if (!checked.equals(draft)) {
+                drafts.save(checked);
             }
         }
     }
