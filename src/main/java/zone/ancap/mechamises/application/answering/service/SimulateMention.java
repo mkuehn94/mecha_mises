@@ -17,8 +17,6 @@ import zone.ancap.mechamises.domain.answering.Source;
 
 /** Shares screening and generation with live mentions but has no route to a publisher. */
 public record SimulateMention(PrepareAnswer answers, AnsweringSettings.Provider settings) {
-    private static final Pattern GERMAN = Pattern.compile(
-            "(?iu)[äöüß]|\\b(wer|wann|wo|wie|warum|weshalb|wieso|welche|ist|sind|kann|der|das|ein|eine|und|oder|für|gibt|nicht|bitte|erkläre)\\b");
     private static final Pattern HANDLE = Pattern.compile("(?i)@mecha_mises\\b");
 
     public record Result(String status, String text, String reason, List<Source> sources) {}
@@ -28,8 +26,7 @@ public record SimulateMention(PrepareAnswer answers, AnsweringSettings.Provider 
         if (question == null || question.isBlank() || question.length() > 25000)
             throw new IllegalArgumentException("Invalid question");
         String text = HANDLE.matcher(question).find() ? question : "@mecha_mises " + question;
-        Language target =
-                language.orElseGet(() -> GERMAN.matcher(question).find() ? Language.GERMAN : Language.ENGLISH);
+        Language target = language.orElseGet(() -> Language.detect(question, null));
         return new Mention(new PostId(id), new AuthorId(author), new PostText(text), target, parent, true);
     }
 

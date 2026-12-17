@@ -21,7 +21,8 @@ public interface Activity {
             Long poll,
             String step,
             int failures,
-            String reason) {}
+            String reason,
+            String language) {}
 
     record Step(
             String name,

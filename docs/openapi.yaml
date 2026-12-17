@@ -946,6 +946,7 @@ components:
         author: {type: string}
         text: {type: string}
         queue: {type: string}
+        language: {type: string, enum: [GERMAN, ENGLISH]}
         received: {type: integer, format: int64}
         poll:
           anyOf:

@@ -129,7 +129,7 @@ public class XMentions {
                 new PostId(post.getId()),
                 new AuthorId(post.getAuthorId()),
                 textOf(post),
-                "de".equals(post.getLang()) ? Language.GERMAN : Language.ENGLISH,
+                Language.detect(rawTextOf(post), post.getLang()),
                 parentOf(post, referencedPosts),
                 isTagged(bot, visibleTextOf(post)));
     }

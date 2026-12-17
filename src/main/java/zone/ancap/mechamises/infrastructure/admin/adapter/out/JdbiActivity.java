@@ -12,7 +12,7 @@ import zone.ancap.mechamises.application.admin.port.in.Activity;
 class JdbiActivity implements Activity {
     private static final String ENTRIES = """
         WITH entries AS (
-            SELECT m.id, m.author_id, m.text, m.received_at, m.poll_id, m.failed_tries,
+            SELECT m.id, m.author_id, m.text, m.language, m.received_at, m.poll_id, m.failed_tries,
                    s.name, i.reason, CASE
                    WHEN i.mention_id IN (SELECT mention_id FROM active_review_case) THEN 'cases'
                    WHEN i.mention_id IS NOT NULL AND d.status IS NULL THEN 'ignored'
@@ -119,7 +119,8 @@ class JdbiActivity implements Activity {
                 nullable(r, "poll_id"),
                 r.getString("name"),
                 r.getInt("failed_tries"),
-                r.getString("reason"));
+                r.getString("reason"),
+                r.getString("language"));
     }
 
     private static Long nullable(ResultSet r, String name) throws SQLException {
