@@ -19,6 +19,7 @@ public class SecondTryModel implements LanguageModel {
         try {
             return model.complete(request);
         } catch (IncompleteAnswerException e) {
+            if (request.purpose() == zone.ancap.mechamises.domain.inference.Purpose.REVIEW) throw e;
             return model.complete(request);
         }
     }
