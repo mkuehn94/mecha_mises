@@ -9,6 +9,7 @@ import zone.ancap.mechamises.application.answering.port.out.SearchTermFinder;
 import zone.ancap.mechamises.application.answering.service.ServiceUnavailableException;
 import zone.ancap.mechamises.application.inference.port.out.LanguageModel;
 import zone.ancap.mechamises.application.inference.service.ModelUnavailableException;
+import zone.ancap.mechamises.application.knowledge.service.QueryContext;
 import zone.ancap.mechamises.domain.answering.Question;
 import zone.ancap.mechamises.domain.answering.Source;
 import zone.ancap.mechamises.domain.inference.ModelRequest;
@@ -73,7 +74,8 @@ public class ModelJobs implements MentionClassifier, SearchTermFinder, ReplyWrit
         ModelRequest request =
                 new ModelRequest(purpose, job.model(), job.instructions(), input.toString(), MAX_OUTPUT_TOKENS);
         try {
-            return model.complete(request).text().strip();
+            return ScopedValue.where(QueryContext.MODEL, job.model())
+                    .call(() -> model.complete(request).text().strip());
         } catch (ModelUnavailableException e) {
             throw new ServiceUnavailableException("language model (" + purpose + ")", e);
         }

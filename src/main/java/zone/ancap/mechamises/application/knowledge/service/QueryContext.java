@@ -5,5 +5,7 @@ public final class QueryContext {
     public static final ScopedValue<String> MENTION = ScopedValue.newInstance();
     public static final ScopedValue<Boolean> TEST = ScopedValue.newInstance();
 
+    public static final ScopedValue<String> MODEL = ScopedValue.newInstance();
+
     private QueryContext() {}
 }
