@@ -37,10 +37,14 @@ public record Draft(
     }
 
     public Draft edit(ReplyText replacement, Operator editor, Instant now) {
+        return revise(replacement, sources, editor, now);
+    }
+
+    public Draft revise(ReplyText replacement, List<Source> evidence, Operator editor, Instant now) {
         requirePending("edit");
         var history = new ArrayList<>(revisions);
         history.add(new Revision(text, editor, now));
-        return new Draft(id, mention, replacement, sources, writtenAt, status, history);
+        return new Draft(id, mention, replacement, evidence, writtenAt, status, history);
     }
 
     /** Where a draft stands, together with the facts that only exist in that status. */
