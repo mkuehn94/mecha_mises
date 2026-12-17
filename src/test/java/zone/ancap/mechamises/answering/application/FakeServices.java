@@ -32,6 +32,7 @@ class FakeServices
     final Deque<String> textsToWrite = new ArrayDeque<>();
 
     boolean serious = true;
+    boolean sourcesAnswerTheQuestion = true;
     Optional<String> limitReached = Optional.empty();
     List<Source> sources = List.of(new Source("Power and Market", "Taxation is a coercive levy."));
     Language languageSearched;
@@ -56,17 +57,18 @@ class FakeServices
     }
 
     @Override
-    public String write(Question question, List<Source> sources, int maxLength) {
+    public Optional<String> write(Question question, List<Source> sources, int maxLength) {
         paidCalls.add("write");
         questionsAnswered.add(question);
-        return textsToWrite.remove();
+        return sourcesAnswerTheQuestion ? Optional.of(textsToWrite.remove()) : Optional.empty();
     }
 
     @Override
-    public String rewrite(Question question, List<Source> sources, int maxLength, String rejectedText, String problem) {
+    public Optional<String> rewrite(
+            Question question, List<Source> sources, int maxLength, String rejectedText, String problem) {
         paidCalls.add("rewrite");
         problemsReported.add(problem);
-        return textsToWrite.remove();
+        return sourcesAnswerTheQuestion ? Optional.of(textsToWrite.remove()) : Optional.empty();
     }
 
     @Override

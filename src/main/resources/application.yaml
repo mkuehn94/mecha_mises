@@ -1,9 +1,36 @@
 spring:
   application:
     name: mecha-mises
+  config:
+    # Local secrets for development. On the server they are real environment variables.
+    import: "optional:file:.env[.properties]"
 
 server:
   port: ${MECHA_MISES_PORT:8080}
   servlet:
     # The application is served under a path of a shared domain, for example ancap.zone/mecha_mises.
     context-path: ${MECHA_MISES_CONTEXT_PATH:/mecha_mises}
+
+mecha-mises:
+  wiki:
+    german-url: https://liberty-wiki-de.moltrepublic.ai/mcp
+    english-url: https://liberty-wiki-en.moltrepublic.ai/mcp
+    api-key: ${WIKI_API_KEY:}
+    timeout: 20s
+    max-passages: 3
+    ignored-headings: Sources, Quellen, See also, Siehe auch
+  inference:
+    base-url: https://api.surplusintelligence.ai/v1
+    api-key: ${INFERENCE_API_KEY:}
+    timeout: 60s
+  # Each job has its own model and prompt, so that each can be changed on its own.
+  models:
+    classification:
+      model: openai-gpt-oss-120b
+      prompt: classpath:prompts/classification.md
+    search-terms:
+      model: openai-gpt-oss-120b
+      prompt: classpath:prompts/search-terms.md
+    reply:
+      model: gemma-4-31b-it
+      prompt: classpath:prompts/reply.md

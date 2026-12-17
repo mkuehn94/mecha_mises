@@ -1,0 +1,97 @@
+package zone.ancap.mechamises.knowledge.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+import zone.ancap.mechamises.knowledge.domain.Passage;
+import zone.ancap.mechamises.knowledge.domain.SearchHit;
+import zone.ancap.mechamises.knowledge.domain.WikiPage;
+
+class FindPassagesTest {
+
+    private static final String PATH = "concepts/minimum-wage.md";
+
+    private final FakeWiki wiki = new FakeWiki();
+    private final FindPassages findPassages = new FindPassages(wiki, 3, Set.of("Sources"));
+
+    @Test
+    void readsTheWholeSectionBehindEachHit() {
+        wiki.hits = List.of(hit("Core idea"), hit("Whom it hits"));
+
+        assertThat(findPassages.matching("minimum wage"))
+                .containsExactly(
+                        new Passage("Minimum wage", "Core idea", "A price control on labor."),
+                        new Passage("Minimum wage", "Whom it hits", "The least productive."));
+    }
+
+    @Test
+    void fetchesAPageOnlyOnceForSeveralHits() {
+        wiki.hits = List.of(hit("Core idea"), hit("Whom it hits"));
+
+        findPassages.matching("minimum wage");
+
+        assertThat(wiki.pagesFetched).containsExactly(PATH);
+    }
+
+    @Test
+    void fallsBackToTheSnippetWhenTheSectionIsNotFound() {
+        wiki.hits = List.of(hit("Renamed heading"));
+
+        assertThat(findPassages.matching("minimum wage"))
+                .containsExactly(new Passage("Minimum wage", "Renamed heading", "a snippet"));
+    }
+
+    @Test
+    void readsTheIntroductionWhenAHitHasNoHeading() {
+        wiki.hits = List.of(hit(""));
+
+        assertThat(findPassages.matching("minimum wage"))
+                .containsExactly(new Passage("Minimum wage", "", "A legal floor."));
+    }
+
+    @Test
+    void replacesIgnoredSectionsWithTheNextBestHits() {
+        wiki.hits = List.of(hit("Sources"), hit("Sources"), hit("Core idea"), hit("Whom it hits"));
+
+        assertThat(findPassages.matching("minimum wage"))
+                .extracting(Passage::heading)
+                .containsExactly("Core idea", "Whom it hits");
+    }
+
+    @Test
+    void returnsNoMorePassagesThanAllowed() {
+        wiki.hits = List.of(hit("Core idea"), hit("Whom it hits"), hit("Core idea"), hit("Whom it hits"));
+
+        assertThat(findPassages.matching("minimum wage")).hasSize(3);
+    }
+
+    @Test
+    void findsNothingWhenTheWikiHasNoHits() {
+        assertThat(findPassages.matching("qqzzxxy")).isEmpty();
+    }
+
+    private static SearchHit hit(String heading) {
+        return new SearchHit(PATH, "Minimum wage", heading, "a snippet");
+    }
+
+    private static class FakeWiki implements Wiki {
+
+        private List<SearchHit> hits = List.of();
+        private final List<String> pagesFetched = new ArrayList<>();
+
+        @Override
+        public List<SearchHit> search(String searchTerms, int maxHits) {
+            return hits.stream().limit(maxHits).toList();
+        }
+
+        @Override
+        public WikiPage page(String path) {
+            pagesFetched.add(path);
+            return new WikiPage(
+                    "# Minimum wage\n\nA legal floor.\n\n## Core idea\n\nA price control on labor.\n\n## Whom it hits\n\nThe least productive.\n");
+        }
+    }
+}

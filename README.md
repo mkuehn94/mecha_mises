@@ -3,8 +3,8 @@
 A bot that answers libertarian questions on X: factual, to the point, grounded in a wiki of libertarian
 literature, and posted only after a human has approved the reply.
 
-**Status:** early. The path from a mention to a draft awaiting review works, tested against fake services. The
-application does not talk to X, the wiki or a language model yet.
+**Status:** early. The bot looks up sources in the wiki and writes replies with a language model. It is not connected
+to X yet, stores nothing, and has no web interface.
 
 ## Requirements
 
@@ -32,6 +32,8 @@ which git ignores.
 |----------------------------|----------------|------------------------------------------------------|
 | `MECHA_MISES_PORT`         | `8080`         | Port the application listens on                      |
 | `MECHA_MISES_CONTEXT_PATH` | `/mecha_mises` | Path under which the application is served           |
+| `WIKI_API_KEY`             |                | Key for the wikis                                   |
+| `INFERENCE_API_KEY`        |                | Key for the model service                           |
 
 ## Architecture
 

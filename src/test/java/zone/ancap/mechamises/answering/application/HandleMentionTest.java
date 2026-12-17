@@ -160,6 +160,17 @@ class HandleMentionTest {
     }
 
     @Test
+    void doesNotAnswerWhenTheSourcesMissTheQuestion() {
+        services.sourcesAnswerTheQuestion = false;
+
+        handleMention.handle(question());
+
+        assertIgnored(
+                IgnoreReason.NO_SOURCE_FOUND, "The sources do not answer the question. Searched for: taxation theft");
+        assertThat(services.paidCalls).containsExactly("find search terms", "write");
+    }
+
+    @Test
     void asksOnceForABetterReplyAndRaisesTheAlarm(CapturedOutput output) {
         services.textsToWrite.addAll(List.of(REPLY_WITH_LINK, GOOD_REPLY));
 
