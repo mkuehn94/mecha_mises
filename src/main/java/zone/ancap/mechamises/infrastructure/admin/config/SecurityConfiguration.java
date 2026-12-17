@@ -52,6 +52,8 @@ public class SecurityConfiguration {
                         .hasAuthority("KEYS")
                         .requestMatchers(HttpMethod.GET, "/api/v1/**")
                         .hasAuthority("READ")
+                        .requestMatchers("/api/v1/cases/policy")
+                        .hasAuthority("CONFIGURE")
                         .requestMatchers("/api/v1/drafts/*/post")
                         .hasAuthority("PUBLISH")
                         .requestMatchers("/api/v1/drafts/**", "/api/v1/chat/**", "/api/v1/cases/**")
