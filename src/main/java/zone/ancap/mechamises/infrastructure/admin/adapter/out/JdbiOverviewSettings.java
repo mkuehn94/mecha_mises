@@ -39,4 +39,13 @@ record JdbiOverviewSettings(Jdbi db) implements OverviewSettings {
             return current();
         });
     }
+
+    @Override
+    public void prune(java.time.Instant now) {
+        db.useTransaction(h -> {
+            int days = current().retentionDays();
+            if (days == 0) return;
+            ClosedLogs.remove(h, now.minus(java.time.Duration.ofDays(days)).toEpochMilli());
+        });
+    }
 }
