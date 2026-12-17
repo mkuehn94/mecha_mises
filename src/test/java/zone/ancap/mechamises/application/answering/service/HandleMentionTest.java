@@ -130,7 +130,9 @@ class HandleMentionTest {
 
         handleMention.handle(mention("@mecha_mises fart"));
 
-        assertIgnored(IgnoreReason.LIMIT_REACHED, "DRAFTS_PER_HOUR");
+        assertThat(services.deferred).containsExactly("DRAFTS_PER_HOUR");
+        assertThat(services.ignored).isEmpty();
+        assertThat(services.failedTries).isEmpty();
         assertThat(services.paidCalls).isEmpty();
     }
 

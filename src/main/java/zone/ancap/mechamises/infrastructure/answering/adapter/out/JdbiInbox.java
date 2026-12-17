@@ -105,6 +105,16 @@ public class JdbiInbox implements Inbox, FailedTries {
                 .one());
     }
 
+    @Override
+    public void defer(PostId mention, String reason) {
+        long now = clock.millis();
+        jdbi.useHandle(h -> h.execute("""
+            INSERT INTO processing_step (x_account_id,mention_id,poll_id,name,started_at,finished_at,status,detail,attempt)
+              SELECT x_account_id,id,poll_id,'retry',?,?,'skipped',?,failed_tries+1
+              FROM active_mention WHERE id=?
+            """, now, now, reason, mention.value()));
+    }
+
     private static Mention toMention(ResultSet row) throws SQLException {
         return new Mention(
                 new PostId(row.getString("id")),

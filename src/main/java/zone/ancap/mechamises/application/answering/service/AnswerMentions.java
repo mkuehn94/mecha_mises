@@ -1,10 +1,13 @@
 package zone.ancap.mechamises.application.answering.service;
 
+import java.util.HashSet;
+import java.util.Set;
 import zone.ancap.mechamises.application.answering.port.out.Inbox;
 import zone.ancap.mechamises.application.answering.port.out.Literature;
 import zone.ancap.mechamises.application.answering.port.out.MentionSource;
 import zone.ancap.mechamises.application.answering.port.out.ReadingAllowance;
 import zone.ancap.mechamises.application.xaccount.service.AccountSession;
+import zone.ancap.mechamises.domain.answering.PostId;
 
 /**
  * Use case: one round of looking for new mentions and handling them.
@@ -44,15 +47,18 @@ public class AnswerMentions {
                 return;
             }
             literature.checkAvailable();
-            handleWaitingMentions();
+            var attempted = new HashSet<PostId>();
+            handleWaitingMentions(attempted);
             if (allowance.mayRead()) {
                 source.fetch();
-                handleWaitingMentions();
+                handleWaitingMentions(attempted);
             }
         }
     }
 
-    private void handleWaitingMentions() {
-        inbox.waiting().forEach(handleMention);
+    private void handleWaitingMentions(Set<PostId> attempted) {
+        for (var mention : inbox.waiting()) {
+            if (attempted.add(mention.id())) handleMention.accept(mention);
+        }
     }
 }

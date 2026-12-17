@@ -76,7 +76,11 @@ public class HandleMention implements java.util.function.Consumer<Mention> {
         try {
             switch (answers.prepare(mention, current, steps)) {
                 case Composition.Written(ReplyText text, List<Source> sources) -> saveDraft(mention, text, sources);
-                case Composition.Failed(Rejection rejection) -> ignore(mention, rejection);
+                case Composition.Failed(Rejection rejection) -> {
+                    if (rejection.reason() == IgnoreReason.LIMIT_REACHED)
+                        failedTries.defer(mention.id(), rejection.detail());
+                    else ignore(mention, rejection);
+                }
             }
         } catch (RuntimeException e) {
             giveUpAfterTooManyTries(mention, current.mostTries(), e);
