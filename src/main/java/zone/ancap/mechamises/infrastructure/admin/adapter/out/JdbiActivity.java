@@ -22,7 +22,7 @@ class JdbiActivity implements Activity {
                    WHEN d.status='approved' THEN 'uncertain'
                    WHEN d.status='pending' THEN 'review'
                    WHEN s.status='running' THEN 'working'
-                   WHEN s.status='failed' OR m.failed_tries > 0 THEN 'retry'
+                   WHEN s.name='retry' OR s.status='failed' OR m.failed_tries > 0 THEN 'retry'
                    ELSE 'inbox' END AS queue
             FROM active_mention m
             LEFT JOIN active_draft d ON m.id=d.mention_id

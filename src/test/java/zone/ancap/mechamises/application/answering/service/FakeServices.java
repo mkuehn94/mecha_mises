@@ -49,6 +49,13 @@ class FakeServices
 
     final Map<PostId, Integer> failedTries = new HashMap<>();
 
+    final List<String> deferred = new ArrayList<>();
+
+    @Override
+    public void defer(PostId mention, String reason) {
+        deferred.add(reason);
+    }
+
     boolean wikiIsDown;
     boolean modelIsDown;
     boolean serious = true;

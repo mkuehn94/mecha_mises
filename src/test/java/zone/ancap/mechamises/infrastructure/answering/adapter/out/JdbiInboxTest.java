@@ -60,6 +60,20 @@ class JdbiInboxTest {
     }
 
     @Test
+    void defersWithoutForfeitingAttempts() {
+        Mention post = mention("1", Optional.empty());
+        inbox.addAll(List.of(post));
+        inbox.defer(post.id(), "AUTHOR_LIMIT");
+        assertThat(inbox.waiting()).containsExactly(post);
+        assertThat(inbox.add(post.id())).isEqualTo(1);
+        String reason = jdbi.withHandle(
+                h -> h.createQuery("SELECT detail FROM active_processing_step WHERE name='retry' AND status='skipped'")
+                        .mapTo(String.class)
+                        .one());
+        assertThat(reason).isEqualTo("AUTHOR_LIMIT");
+    }
+
+    @Test
     void countsFailedTriesPerMention() {
         inbox.addAll(List.of(mention("1", Optional.empty()), mention("2", Optional.empty())));
 

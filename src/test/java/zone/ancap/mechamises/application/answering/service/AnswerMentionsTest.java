@@ -44,6 +44,18 @@ class AnswerMentionsTest {
                     Clock.fixed(Instant.parse("2026-12-17T10:00:00Z"), ZoneOffset.UTC)));
 
     @Test
+    void defersOnlyOnceAndResumesWhenAllowed() {
+        inbox.mentions.add(question("1"));
+        services.limitReached = Optional.of("DRAFTS_PER_HOUR");
+        answerMentions.run();
+        assertThat(services.deferred).containsExactly("DRAFTS_PER_HOUR");
+        services.limitReached = Optional.empty();
+        services.textsToWrite.add("Ready");
+        answerMentions.run();
+        assertThat(mentionsWithDraft()).containsExactly("1");
+    }
+
+    @Test
     void answersNewMentions() {
         x.posts.addAll(List.of(question("1"), question("2")));
         services.textsToWrite.addAll(List.of("One.", "Two."));
