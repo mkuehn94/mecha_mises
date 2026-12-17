@@ -1,9 +1,13 @@
 package zone.ancap.mechamises.infrastructure.admin.config;
 
 import java.time.Clock;
+import org.jdbi.v3.core.Jdbi;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -17,11 +21,54 @@ import org.springframework.security.web.savedrequest.DefaultSavedRequest;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import zone.ancap.mechamises.application.admin.port.out.Accounts;
 import zone.ancap.mechamises.application.admin.service.LoginThrottle;
+import zone.ancap.mechamises.application.admin.service.ManageKeys;
+import zone.ancap.mechamises.infrastructure.admin.adapter.in.ApiAuthentication;
 import zone.ancap.mechamises.infrastructure.admin.adapter.in.LoginThrottleFilter;
+import zone.ancap.mechamises.infrastructure.admin.adapter.out.JdbiApiKeys;
 
 /** Everything needs a login, except the login page itself and the health check. */
 @Configuration
 public class SecurityConfiguration {
+
+    @Bean
+    ManageKeys keys(Jdbi db) {
+        return new ManageKeys(new JdbiApiKeys(db), Clock.systemUTC());
+    }
+
+    @Bean
+    @Order(1)
+    SecurityFilterChain apiSecurity(HttpSecurity http, ManageKeys keys) throws Exception {
+        return http.securityMatcher("/api/**")
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(csrf -> csrf.disable())
+                .requestCache(cache -> cache.disable())
+                .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, problem) -> {
+                            res.setHeader("WWW-Authenticate", "Bearer");
+                            res.setStatus(401);
+                        })
+                        .accessDeniedHandler((req, res, problem) -> res.setStatus(403)))
+                .addFilterBefore(new ApiAuthentication(keys), UsernamePasswordAuthenticationFilter.class)
+                .authorizeHttpRequests(rules -> rules.requestMatchers("/api/v1/keys/**")
+                        .hasAuthority("KEYS")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/**")
+                        .hasAuthority("READ")
+                        .requestMatchers("/api/v1/drafts/*/post")
+                        .hasAuthority("PUBLISH")
+                        .requestMatchers("/api/v1/drafts/**", "/api/v1/chat/**", "/api/v1/cases/**")
+                        .hasAuthority("REVIEW")
+                        .requestMatchers(
+                                "/api/v1/models/**",
+                                "/api/v1/wikis/**",
+                                "/api/v1/settings/**",
+                                "/api/v1/persona/**",
+                                "/api/v1/theme")
+                        .hasAuthority("CONFIGURE")
+                        .requestMatchers("/api/v1/x/**", "/api/v1/operations/**")
+                        .hasAuthority("OPERATE")
+                        .anyRequest()
+                        .denyAll())
+                .build();
+    }
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, LoginThrottle throttle) throws Exception {
