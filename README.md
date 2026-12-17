@@ -3,8 +3,8 @@
 A bot that answers libertarian questions on X: factual, to the point, grounded in a wiki of libertarian
 literature, and posted only after a human has approved the reply.
 
-**Status:** early. The bot looks up sources in the wiki and writes replies with a language model. It has a database
-and a login, but is not connected to X yet, so there is nothing to review.
+**Status:** early. The bot looks up sources in the wiki and writes replies with a language model. An operator can log
+in and connect its X account, but it does not read mentions or post yet.
 
 ## Requirements
 
@@ -37,6 +37,9 @@ which git ignores.
 | `ADMIN_PASSWORD`           |                | Its password, at least 12 characters. Used only while there is no account yet |
 | `WIKI_API_KEY`             |                | Key for the wikis                                   |
 | `INFERENCE_API_KEY`        |                | Key for the model service                           |
+| `MECHA_MISES_PUBLIC_URL`   | `https://ancap.zone/mecha_mises` | Public address. X sends the operator back to `/x/callback` below it |
+| `X_CLIENT_ID`, `X_CLIENT_SECRET` |          | The app's credentials from the developer console of X |
+| `TOKEN_ENCRYPTION_KEY`     |                | Encrypts X's tokens in the database, at least 32 random characters |
 
 ## Architecture
 
@@ -48,6 +51,7 @@ under `zone.ancap.mechamises` is a bounded context:
 | `answering` | The core: from a mention to a decision, a draft, human approval and the posted reply  |
 | `knowledge` | Looks up what the literature says; the wiki and how it is reached are adapter details |
 | `inference` | Asks a language model to produce text and reports the cost                            |
+| `xaccount`  | The bot's account on X: signing in and keeping the sign-in alive                        |
 | `policy`    | Limits, budgets, the system prompt and the rules the operator sets                    |
 | `audit`     | The record of every call to an outside service, and how long it is kept               |
 | `admin`     | The operator's web interface                                                          |

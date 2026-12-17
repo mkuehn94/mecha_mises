@@ -7,3 +7,7 @@ mecha-mises:
   admin:
     username: tester
     password: correct-horse-battery
+  x:
+    client-id: test-client
+    client-secret: test-secret
+    token-encryption-key: kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk

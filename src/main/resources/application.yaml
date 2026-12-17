@@ -55,3 +55,11 @@ mecha-mises:
     reply:
       model: gemma-4-31b-it
       prompt: classpath:prompts/reply.md
+  x:
+    client-id: ${X_CLIENT_ID:}
+    client-secret: ${X_CLIENT_SECRET:}
+    # Encrypts the tokens in the database. With a new key, the account has to be connected again.
+    token-encryption-key: ${TOKEN_ENCRYPTION_KEY:}
+    # Must be registered in the developer console of X, exactly as written here.
+    callback-url: ${MECHA_MISES_PUBLIC_URL:https://ancap.zone/mecha_mises}/x/callback
+    api-url: https://api.x.com
