@@ -13,11 +13,11 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.savedrequest.DefaultSavedRequest;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import zone.ancap.mechamises.application.admin.port.out.Accounts;
 import zone.ancap.mechamises.application.admin.service.LoginThrottle;
 import zone.ancap.mechamises.infrastructure.admin.adapter.in.LoginThrottleFilter;
-import org.springframework.security.web.savedrequest.DefaultSavedRequest;
-import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 
 /** Everything needs a login, except the login page itself and the health check. */
 @Configuration
