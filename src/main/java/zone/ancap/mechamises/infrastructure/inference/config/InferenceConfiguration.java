@@ -18,9 +18,11 @@ public class InferenceConfiguration {
     @Bean
     LanguageModel languageModel(
             InferenceProperties properties,
+            zone.ancap.mechamises.application.inference.port.in.ModelPreferences preferences,
             Expenses expenses,
             zone.ancap.mechamises.application.audit.port.out.ModelBudget budget) {
-        LanguageModel model = new OpenAiLanguageModel(properties);
+        LanguageModel model =
+                new OpenAiLanguageModel(properties, () -> preferences.current().blockedProviders());
         var recording = new CostRecordingModel(model, expenses, Clock.systemUTC());
         return new SecondTryModel(request -> budget.reserveModel(() -> recording.complete(request)));
     }

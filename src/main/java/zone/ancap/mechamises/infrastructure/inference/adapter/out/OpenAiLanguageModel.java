@@ -28,14 +28,20 @@ public class OpenAiLanguageModel implements LanguageModel {
 
     private final OpenAiChatModel chatModel;
 
+    private final java.util.function.Supplier<List<String>> blocked;
+
     public OpenAiLanguageModel(InferenceProperties properties) {
+        this(properties, properties::blockedProviders);
+    }
+
+    public OpenAiLanguageModel(InferenceProperties properties, java.util.function.Supplier<List<String>> blocked) {
+        this.blocked = blocked;
         OpenAiChatOptions options = OpenAiChatOptions.builder()
                 .baseUrl(properties.baseUrl().toString())
                 .apiKey(properties.apiKey())
                 .timeout(properties.timeout())
                 // When and whether to try again is decided in one place, by the caller.
                 .maxRetries(0)
-                .extraBody(routingFor(properties))
                 .build();
         this.chatModel = OpenAiChatModel.builder()
                 .options(options)
@@ -44,10 +50,8 @@ public class OpenAiLanguageModel implements LanguageModel {
     }
 
     /** A field of Surplus Intelligence, which passes each request on to one of several providers. */
-    private static Map<String, Object> routingFor(InferenceProperties properties) {
-        return properties.blockedProviders().isEmpty()
-                ? Map.of()
-                : Map.of("providers_blocked", properties.blockedProviders());
+    private static Map<String, Object> routingFor(List<String> providers) {
+        return providers.isEmpty() ? Map.of() : Map.of("providers_blocked", providers);
     }
 
     @Override
@@ -67,6 +71,7 @@ public class OpenAiLanguageModel implements LanguageModel {
         OpenAiChatOptions options = chatModel
                 .getOptions()
                 .mutate()
+                .extraBody(routingFor(blocked.get()))
                 .model(request.model())
                 .maxTokens(request.maxOutputTokens())
                 .build();
