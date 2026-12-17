@@ -1,12 +1,27 @@
 package zone.ancap.mechamises.infrastructure.knowledge.adapter.out;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.function.Supplier;
 import zone.ancap.mechamises.application.knowledge.port.out.Wiki;
+import zone.ancap.mechamises.application.knowledge.service.FindPassages;
 import zone.ancap.mechamises.application.knowledge.service.WikiUnavailableException;
 import zone.ancap.mechamises.domain.knowledge.*;
 
 public record RecordedWiki(McpWiki remote, WikiServer server, WikiCallLog journal) implements Wiki {
+    public static FindPassages.Selection select(JdbiWikiServers.Connection connection, WikiCallLog journal) {
+        var server = connection.server();
+        if (!server.enabled()) throw new WikiUnavailableException("Wiki disabled");
+        return new FindPassages.Selection(connect(connection, journal), server.maxPassages(), server.ignoredHeadings());
+    }
+
+    public static RecordedWiki connect(JdbiWikiServers.Connection connection, WikiCallLog journal) {
+        var server = connection.server();
+        if (connection.key().isBlank()) throw new WikiUnavailableException("No key configured");
+        var wiki = new McpWiki(server.endpoint(), connection.key(), Duration.ofSeconds(server.timeoutSeconds()));
+        return new RecordedWiki(wiki, server, journal);
+    }
+
     @Override
     public void checkAvailable() {
         perform("ping", "", null, () -> {
