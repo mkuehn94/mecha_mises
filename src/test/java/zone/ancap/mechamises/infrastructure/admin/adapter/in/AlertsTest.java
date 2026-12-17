@@ -21,6 +21,9 @@ import zone.ancap.mechamises.domain.admin.ApiKey.Permission;
 @AutoConfigureMockMvc
 @DirtiesContext
 class AlertsTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    AlertMonitor monitor;
+
     @Autowired
     MockMvc mvc;
 
