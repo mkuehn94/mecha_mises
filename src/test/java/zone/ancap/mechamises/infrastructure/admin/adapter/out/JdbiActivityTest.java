@@ -55,8 +55,9 @@ class JdbiActivityTest {
         assertThat(snapshot.polls()).extracting(Poll::id).containsExactly(10L);
         assertThat(snapshot.queues()).contains(new Count("working", 1, 101), new Count("inbox", 1, 102));
         var filter = new Filter("working", "42", 10L, 101L, 102L, 0);
-        assertThat(activity.entries(filter)).extracting(Entry::text).containsExactly("One");
+        assertThat(activity.entries(filter, 50)).extracting(Entry::text).containsExactly("One");
         assertThat(activity.steps("1")).extracting(Step::name).containsExactly("wiki");
-        assertThat(activity.entries(new Filter("", "43", 10L, null, 102L, 0))).isEmpty();
+        assertThat(activity.entries(new Filter("", "43", 10L, null, 102L, 0), 50))
+                .isEmpty();
     }
 }

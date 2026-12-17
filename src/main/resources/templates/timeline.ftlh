@@ -3,7 +3,7 @@
 <#import "activity.ftlh" as a>
 <@layout.page titleKey="queues.title">
 <a href="<@spring.url "/queues"/>"><@spring.message "queue.all"/></a>
-<div data-live>
+<div data-live data-refresh="${overviewPolicy.refreshSeconds()?c}">
 <@a.refresh/>
 <section>
     <#assign row=timeline.mention()>

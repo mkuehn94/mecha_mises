@@ -17,7 +17,7 @@
 <button type="submit"><@spring.message "queue.apply"/></button>
 <a href="<@spring.url "/queues"/>"><@spring.message "queue.reset"/></a>
 </form>
-<div data-live>
+<div data-live data-refresh="${overviewPolicy.refreshSeconds()?c}">
     <@a.refresh/>
     <#if filter.from()??><@a.time filter.from()/></#if> <#if filter.until()??> – <@a.time filter.until()/></#if>
     <@a.cards/>

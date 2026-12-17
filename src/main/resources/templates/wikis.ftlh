@@ -43,7 +43,7 @@
         </details>
         </section>
     </#list>
-    <section data-live>
+    <section data-live data-refresh="${overviewPolicy.refreshSeconds()?c}">
         <h2>${de?then("Letzte Abfragen","Recent queries")}</h2>
         <a href="<@spring.url "/wikis"/>">${de?then("Alle aktualisieren","Refresh all")}</a>
         <script src="<@spring.url "/live.js"/>" defer></script>

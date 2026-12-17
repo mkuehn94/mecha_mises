@@ -9,12 +9,15 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import zone.ancap.mechamises.application.admin.port.in.Activity;
 import zone.ancap.mechamises.application.admin.port.in.Activity.*;
+import zone.ancap.mechamises.application.admin.port.in.OverviewSettings;
 
 @Controller
 class QueuesController {
+    private final OverviewSettings preferences;
     private final Activity activity;
 
-    QueuesController(Activity activity) {
+    QueuesController(OverviewSettings preferences, Activity activity) {
+        this.preferences = preferences;
         this.activity = activity;
     }
 
@@ -34,8 +37,9 @@ class QueuesController {
     @ResponseBody
     Page page(@ModelAttribute Filter filter) {
         if (filter.page() != null && filter.page() < 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        var rows = activity.entries(filter);
-        return new Page(rows.stream().limit(50).toList(), rows.size() > 50);
+        int size = preferences.current().pageSize();
+        var rows = activity.entries(filter, size);
+        return new Page(rows.stream().limit(size).toList(), rows.size() > size);
     }
 
     @GetMapping("/queues/{id}")

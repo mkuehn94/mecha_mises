@@ -12,8 +12,11 @@ const refresh = async () => {
         current.querySelector('[data-disconnected]').hidden = false;
     }
 };
+function interval() {
+    return Number(document.querySelector("[data-live]")?.dataset.refresh || 10) * 1000;
+}
 async function poll() {
     await refresh();
-    setTimeout(poll, 10000);
+    setTimeout(poll, interval());
 }
-setTimeout(poll, 10000);
+setTimeout(poll, interval());

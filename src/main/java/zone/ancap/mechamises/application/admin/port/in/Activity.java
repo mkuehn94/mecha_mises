@@ -35,7 +35,7 @@ public interface Activity {
 
     Snapshot snapshot();
 
-    List<Entry> entries(Filter filter);
+    List<Entry> entries(Filter filter, int size);
 
     Optional<Entry> mention(String id);
 
