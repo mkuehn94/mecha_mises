@@ -1,0 +1,5 @@
+{
+  "query": {"text": "Inflation", "inputTokens": 1, "outputTokens": 1, "costInUsd": 0},
+  "sources": [{"title": "German wiki", "passage": "Source text"}],
+  "answer": {"text": "Generated answer", "inputTokens": 1, "outputTokens": 1, "costInUsd": 0}
+}

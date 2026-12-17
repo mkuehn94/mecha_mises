@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -19,15 +18,20 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jdbi.v3.core.Jdbi;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 import zone.ancap.mechamises.application.admin.service.ManageKeys;
 import zone.ancap.mechamises.application.answering.port.in.Operations;
 import zone.ancap.mechamises.application.answering.port.out.Inbox;
@@ -48,7 +52,7 @@ import zone.ancap.mechamises.domain.xaccount.*;
         })
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
-@org.junit.jupiter.api.parallel.Execution(org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD)
+@Execution(ExecutionMode.SAME_THREAD)
 class HeadlessRoundTest {
     @Autowired
     MockMvc mvc;
@@ -84,7 +88,14 @@ class HeadlessRoundTest {
     private static final List<String> requests = new CopyOnWriteArrayList<>();
     private static final List<String> posts = new CopyOnWriteArrayList<>();
     private static final AtomicBoolean unavailable = new AtomicBoolean(true);
-    private static volatile boolean timeout;
+
+    private enum Scenario {
+        PAGINATION,
+        TIMEOUT,
+        MANUAL
+    }
+
+    private static volatile Scenario scenario;
     private String bearer;
 
     @DynamicPropertySource
@@ -102,24 +113,52 @@ class HeadlessRoundTest {
         if (x != null) x.stop(0);
     }
 
-    @org.junit.jupiter.api.BeforeEach
+    @BeforeEach
     void prepare() throws Exception {
         requests.clear();
         posts.clear();
         unavailable.set(true);
-        timeout = false;
+        scenario = Scenario.PAGINATION;
         connect("77");
-        enableAutomaticReplies();
-        when(model.complete(any()))
-                .thenReturn(
-                        new Completion("Inflation", 1, 1, BigDecimal.ZERO),
-                        new Completion("Generated answer", 1, 1, BigDecimal.ZERO));
-        when(wiki.find("Inflation", Language.GERMAN)).thenReturn(List.of(new Source("German wiki", "Source text")));
+        authorize();
+        automatic(true);
+        var fixture = new JsonMapper().readValue(fixture("german-answer"), GermanAnswer.class);
+        when(model.complete(any())).thenReturn(fixture.query(), fixture.answer());
+        when(wiki.find("Inflation", Language.GERMAN)).thenReturn(fixture.sources());
+    }
+
+    private record GermanAnswer(Completion query, List<Source> sources, Completion answer) {}
+
+    private static String fixture(String name) throws IOException {
+        return new ClassPathResource("scenarios/" + name + ".json").getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void manualModeKeepsTheDraftAndBudgetExhaustionStopsFurtherReads() throws Exception {
+        scenario = Scenario.MANUAL;
+        automatic(false);
+        answers.run();
+        mvc.perform(get("/api/v1/drafts").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].text").value("Generated answer"));
+        assertThat(posts).isEmpty();
+        assertThat(requests).hasSize(1);
+        mvc.perform(post("/api/v1/settings/spending")
+                        .header("Authorization", bearer)
+                        .contentType("application/json")
+                        .content(fixture("stop-x-spending")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.xBudget").value(0));
+        automatic(true);
+        answers.run();
+        assertThat(requests).hasSize(1);
+        assertThat(number("SELECT count(*) FROM active_draft WHERE status='pending'"))
+                .isOne();
     }
 
     @Test
     void recoversLostConfirmationOnTheFourthPageWithoutSendingAgain() throws Exception {
-        timeout = true;
+        scenario = Scenario.TIMEOUT;
         assertThatThrownBy(answers::run).isInstanceOf(ServiceUnavailableException.class);
         assertThat(posts).hasSize(1);
         var draft = db.withHandle(h -> h.createQuery("SELECT id FROM active_draft WHERE status='approved'")
@@ -193,23 +232,26 @@ class HeadlessRoundTest {
                 now.minusSeconds(1200));
     }
 
-    private void enableAutomaticReplies() throws Exception {
+    private void authorize() {
         bearer = "Bearer "
                 + keys.create(
                                 ManageKeys.Actor.operator("tester"),
                                 "acceptance",
-                                Set.of(Permission.OPERATE, Permission.READ, Permission.PUBLISH),
+                                Set.of(Permission.OPERATE, Permission.READ, Permission.PUBLISH, Permission.CONFIGURE),
                                 Instant.now().plusSeconds(1200))
                         .secret();
+    }
+
+    private void automatic(boolean enabled) throws Exception {
         mvc.perform(post("/api/v1/operations")
                         .header("Authorization", bearer)
                         .contentType("application/json")
                         .content("""
-                {"account":"77","version":%d,"polling":true,"stopped":false,"automatic":true,
+                {"account":"77","version":%d,"polling":true,"stopped":false,"automatic":%s,
                 "intervalSeconds":60,"maxPauseSeconds":3600,"pageSize":100,"pagesPerRound":5,"maxAgeHours":24,"checkPages":5}
-                """.formatted(operations.current().version())))
+                """.formatted(operations.current().version(), enabled)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.automatic").value(true));
+                .andExpect(jsonPath("$.automatic").value(enabled));
     }
 
     private void checkPublished() throws Exception {
@@ -235,7 +277,7 @@ class HeadlessRoundTest {
                     send(exchange, 200, "{\"data\":{\"id\":\"1001\",\"text\":\"Was ist Inflation?\"}}");
                 case "POST /2/tweets" -> {
                     posts.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-                    if (timeout) send(exchange, 504, "{\"title\":\"Gateway Timeout\"}");
+                    if (scenario == Scenario.TIMEOUT) send(exchange, 504, "{\"title\":\"Gateway Timeout\"}");
                     else send(exchange, 201, "{\"data\":{\"id\":\"3001\",\"text\":\"Generated answer\"}}");
                 }
                 default -> send(exchange, 404, "{}");
@@ -247,8 +289,7 @@ class HeadlessRoundTest {
         if (posts.isEmpty()) {
             send(exchange, 200, "{\"meta\":{\"result_count\":0}}");
         } else if (query.contains("pagination_token=fourth")) {
-            var response = new org.springframework.core.io.ClassPathResource("scenarios/posted-reply.json");
-            send(exchange, 200, response.getContentAsString(StandardCharsets.UTF_8));
+            send(exchange, 200, fixture("posted-reply"));
         } else {
             String next = query.contains("pagination_token=third")
                     ? "fourth"
@@ -258,7 +299,7 @@ class HeadlessRoundTest {
     }
 
     private static void mentions(HttpExchange exchange, String query) throws IOException {
-        if (timeout) send(exchange, 200, page(1001, 1, ""));
+        if (scenario != Scenario.PAGINATION) send(exchange, 200, page(1001, 1, ""));
         else if (query.contains("pagination_token=third")) {
             if (unavailable.get()) send(exchange, 503, "{\"title\":\"Unavailable\"}");
             else send(exchange, 200, page(1050, 50, ""));

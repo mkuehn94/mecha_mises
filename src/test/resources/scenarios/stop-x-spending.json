@@ -1,0 +1,14 @@
+{
+  "version": 0,
+  "draftsPerHour": 30,
+  "draftsPerDay": 100,
+  "authorPerDay": 10,
+  "cooldownSeconds": 60,
+  "pending": 10,
+  "inferenceBudget": 10,
+  "xBudget": 0,
+  "modelReserve": 0.01,
+  "ownRead": 0.001,
+  "otherPost": 0.005,
+  "reply": 0.01
+}
