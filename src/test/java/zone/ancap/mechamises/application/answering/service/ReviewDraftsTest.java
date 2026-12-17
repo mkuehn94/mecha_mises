@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,54 @@ class ReviewDraftsTest {
             x,
             () -> new AnsweringSettings(new Triage(3, 100), 20, 40, 3, Duration.ofHours(48)),
             Clock.fixed(NOW, ZoneOffset.UTC));
+
+    @Test
+    void neverContactsXForAnUnknownDraft() {
+        assertThatThrownBy(() -> review.post(ID, OPERATOR))
+                .isInstanceOf(NoSuchElementException.class)
+                .hasMessageContaining(ID.value().toString());
+        assertThatThrownBy(() -> review.deny(ID, OPERATOR)).isInstanceOf(NoSuchElementException.class);
+
+        assertThat(x.calls).isEmpty();
+        assertThat(drafts.drafts).isEmpty();
+    }
+
+    @Test
+    void allowsPostingImmediatelyBeforeExpiry() {
+        writeDraft(NOW.minus(Duration.ofHours(48)).plusMillis(1));
+
+        review.post(ID, OPERATOR);
+
+        assertStatus(new Posted(REVIEW, REPLY));
+        assertThat(x.calls).containsExactly("publish 1001: Yes.");
+    }
+
+    @Test
+    void preservesTheReasonForARefusalAndDoesNotRetryAutomatically() {
+        writeDraft(NOW);
+        var cause = new IllegalArgumentException("Invalid post");
+        x.problem = new PostingRefusedException("X refused this reply", cause);
+
+        assertThatThrownBy(() -> review.post(ID, OPERATOR))
+                .isSameAs(x.problem)
+                .hasMessage("X refused this reply")
+                .hasCause(cause);
+
+        assertStatus(new Approved(REVIEW));
+        assertThat(x.calls).containsExactly("publish 1001: Yes.");
+    }
+
+    @Test
+    void doesNotPostOrDenyWhenAnEarlierReplyCannotBeChecked() {
+        drafts.save(draft(NOW).approve(OPERATOR, NOW));
+        x.lookupFailure = new ServiceUnavailableException("X", null);
+
+        assertThatThrownBy(() -> review.post(ID, OPERATOR)).isSameAs(x.lookupFailure);
+        assertThatThrownBy(() -> review.deny(ID, OPERATOR)).isSameAs(x.lookupFailure);
+
+        assertStatus(new Approved(REVIEW));
+        assertThat(x.calls).containsExactly("look for 1001", "look for 1001");
+    }
 
     @Test
     void postsADraftTheOperatorApproves() {
@@ -166,6 +215,7 @@ class ReviewDraftsTest {
         private final List<String> calls = new ArrayList<>();
         private Runnable beforePublishing = () -> {};
         private RuntimeException problem;
+        private RuntimeException lookupFailure;
         private Optional<Reply> existingReply = Optional.empty();
 
         @Override
@@ -181,6 +231,9 @@ class ReviewDraftsTest {
         @Override
         public Optional<Reply> findReplyTo(PostId mention) {
             calls.add("look for " + mention.value());
+            if (lookupFailure != null) {
+                throw lookupFailure;
+            }
             return existingReply;
         }
     }
