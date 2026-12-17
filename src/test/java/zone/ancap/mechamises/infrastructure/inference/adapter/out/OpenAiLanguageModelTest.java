@@ -59,6 +59,25 @@ class OpenAiLanguageModelTest {
     }
 
     @Test
+    void updatesAndClearsProviderRestrictionsBetweenRequests() {
+        var blocked = new java.util.concurrent.atomic.AtomicReference<>(List.of("acme"));
+        model = new OpenAiLanguageModel(
+                new InferenceProperties(
+                        URI.create("http://localhost:" + server.getAddress().getPort() + "/v1"),
+                        "test-key",
+                        Duration.ofSeconds(5),
+                        List.of("google")),
+                blocked::get);
+        status = 503;
+        body = "{}";
+        assertUnavailable();
+        blocked.set(List.of());
+        assertUnavailable();
+        assertThat(requests.getFirst().at("/providers_blocked/0").asString()).isEqualTo("acme");
+        assertThat(requests.getLast().has("providers_blocked")).isFalse();
+    }
+
+    @Test
     void returnsTheAnswerWithItsCost() {
         body = """
                 {"id":"chatcmpl-1","object":"chat.completion","created":1797525690,"model":"some-model",
