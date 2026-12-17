@@ -34,6 +34,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 import zone.ancap.mechamises.application.admin.service.ManageKeys;
 import zone.ancap.mechamises.application.answering.port.in.Operations;
+import zone.ancap.mechamises.application.answering.port.out.CaseReviewer;
 import zone.ancap.mechamises.application.answering.port.out.Inbox;
 import zone.ancap.mechamises.application.answering.port.out.Literature;
 import zone.ancap.mechamises.application.answering.service.*;
@@ -41,6 +42,7 @@ import zone.ancap.mechamises.application.inference.port.out.LanguageModel;
 import zone.ancap.mechamises.application.xaccount.port.out.Connections;
 import zone.ancap.mechamises.domain.admin.ApiKey.Permission;
 import zone.ancap.mechamises.domain.answering.Language;
+import zone.ancap.mechamises.domain.answering.ReviewCase;
 import zone.ancap.mechamises.domain.answering.Source;
 import zone.ancap.mechamises.domain.inference.Completion;
 import zone.ancap.mechamises.domain.xaccount.*;
@@ -75,6 +77,12 @@ class HeadlessRoundTest {
     @Autowired
     Operations operations;
 
+    @Autowired
+    ReviewCases cases;
+
+    @MockitoBean
+    CaseReviewer reviewer;
+
     @MockitoBean
     MentionPolling schedule;
 
@@ -92,7 +100,8 @@ class HeadlessRoundTest {
     private enum Scenario {
         PAGINATION,
         TIMEOUT,
-        MANUAL
+        MANUAL,
+        REVIEW
     }
 
     private static volatile Scenario scenario;
@@ -131,6 +140,32 @@ class HeadlessRoundTest {
 
     private static String fixture(String name) throws IOException {
         return new ClassPathResource("scenarios/" + name + ".json").getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void requiresAnIndependentSupportedReviewBeforePublishingAnUnverifiedAnswer() throws Exception {
+        scenario = Scenario.REVIEW;
+        mvc.perform(post("/api/v1/cases/policy")
+                        .header("Authorization", bearer)
+                        .contentType("application/json")
+                        .content("""
+                    {"account":"77","version":0,"reason":"NO_SOURCE_FOUND","useModel":true,
+                    "allowPublish":true,"dailyLimit":1.00,"prompt":"Check evidence before resolving."}
+                    """))
+                .andExpect(status().isNoContent());
+        when(wiki.find("Inflation", Language.GERMAN)).thenReturn(List.of());
+        when(reviewer.evaluate(any(), any()))
+                .thenReturn(new JsonMapper().readValue(fixture("review-supported"), ReviewCase.Evaluation.class));
+        answers.run();
+        assertThat(posts).isEmpty();
+        mvc.perform(get("/api/v1/cases").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries[0].item.reason").value("NO_SOURCE_FOUND"));
+        cases.next();
+        cases.next();
+        verify(reviewer).evaluate(any(), any());
+        checkPublished();
+        assertThat(posts).hasSize(1);
     }
 
     @Test
