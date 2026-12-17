@@ -20,6 +20,7 @@ import zone.ancap.mechamises.application.answering.service.MentionScreening;
 import zone.ancap.mechamises.application.answering.service.ReplyComposer;
 import zone.ancap.mechamises.application.answering.service.ReviewDrafts;
 import zone.ancap.mechamises.application.audit.port.out.Expenses;
+import zone.ancap.mechamises.application.inference.port.in.ModelSelection;
 import zone.ancap.mechamises.application.inference.port.out.LanguageModel;
 import zone.ancap.mechamises.application.knowledge.service.FindPassages;
 import zone.ancap.mechamises.application.xaccount.port.out.Connections;
@@ -60,8 +61,11 @@ public class AnsweringConfiguration {
     }
 
     @Bean
-    ModelSettings.Provider modelSettings(ModelProperties properties, JdbiReplyPrompts replyPrompts) {
-        return () -> properties.toSettings(replyPrompts.current());
+    ModelSettings.Provider modelSettings(
+            ModelProperties properties, JdbiReplyPrompts replyPrompts, ModelSelection selection) {
+        return () -> properties
+                .toSettings(replyPrompts.current())
+                .using(selection.current().models());
     }
 
     @Bean
