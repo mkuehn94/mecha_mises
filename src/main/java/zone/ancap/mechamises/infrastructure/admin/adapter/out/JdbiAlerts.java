@@ -73,12 +73,13 @@ public class JdbiAlerts implements Alerts {
         return Encryptors.delux(key, SALT).encrypt(token);
     }
 
-    String secret() {
-        String token = db.withHandle(
-                h -> h.createQuery("SELECT encrypted_token FROM alert_settings WHERE encrypted_token IS NOT NULL")
-                        .mapTo(String.class)
-                        .findOne()
-                        .orElseThrow());
+    String secret(long revision) {
+        String token = db.withHandle(h -> h.createQuery(
+                        "SELECT encrypted_token FROM alert_settings WHERE encrypted_token IS NOT NULL AND revision=:rev")
+                .bind("rev", revision)
+                .mapTo(String.class)
+                .findOne()
+                .orElseThrow());
         return Encryptors.delux(key, SALT).decrypt(token);
     }
 
@@ -143,5 +144,19 @@ public class JdbiAlerts implements Alerts {
                 WHERE detail<>excluded.detail
                 """, code, detail, now));
         });
+    }
+
+    @Override
+    public Set<String> outages() {
+        return db.withHandle(h -> h.createQuery("""
+            SELECT 'wiki'||language FROM wiki_call
+              WHERE id IN (SELECT max(id) FROM wiki_call WHERE test=0 AND status<>'RUNNING'
+              AND x_account_id=(SELECT account_id FROM current_bot) GROUP BY language)
+              AND status IN ('ERROR','INDEXING')
+            UNION SELECT 'model' FROM active_processing_step WHERE id=(
+                SELECT max(id) FROM active_processing_step
+                WHERE name IN ('reply','search_terms') AND status IN ('done','failed')
+            ) AND status='failed'
+            """).mapTo(String.class).collect(Collectors.toSet()));
     }
 }
