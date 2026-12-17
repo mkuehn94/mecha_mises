@@ -99,7 +99,9 @@ async function queues(page, js) {
 
 async function testPages(page, base, label) {
     const links = await page.locator('nav a').evaluateAll(nodes => nodes.map(a => a.href));
-    for (const name of ['chat', 'wikis', 'models', 'settings', 'keys', 'cases', 'drafts', 'queues', 'alerts']) {
+    assert.equal(await page.locator('nav a svg').count(), links.length);
+    assert.equal(await page.locator('nav h2').count(), 4);
+    for (const name of ['chat', 'wikis', 'models', 'models/provider', 'settings', 'keys', 'cases', 'drafts', 'queues', 'alerts']) {
         assert.ok(links.includes(base + name), 'Missing tab ' + name);
     }
     for (const url of [...links, base + 'operations', base + 'settings/spending']) {

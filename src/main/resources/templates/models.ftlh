@@ -14,6 +14,7 @@
 </#macro>
 
 <@layout.page titleKey="models.title">
+    <p><a href="<@spring.url "/models/provider"/>"><@spring.message "provider.title"/> · ${de?then("API-Adresse und Schlüssel","API URL and key")}</a></p>
     <#if RequestParameters.saved??><p role="status"><@spring.message "settings.saved"/></p></#if>
     <#if RequestParameters.invalid??>
         <p role="alert">${de?then("Eingaben ungültig oder veraltet. Bitte prüfen.", "Invalid or outdated settings. Please check your entries.")}</p>

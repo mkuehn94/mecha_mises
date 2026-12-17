@@ -15,6 +15,7 @@
     </div>
     <div>
         <h2><@spring.message "nav.ai"/></h2>
+        <@link "provider.title" "/models/provider" "M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v4"/>
         <@link "models.title" "/models" "M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3" "nav.models"/>
         <@link "wikis.title" "/wikis" "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" "nav.wikis"/>
         <@link "persona.title" "/persona" "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0"/>
