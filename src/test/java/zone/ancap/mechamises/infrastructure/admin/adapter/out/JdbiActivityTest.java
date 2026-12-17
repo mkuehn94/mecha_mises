@@ -13,13 +13,17 @@ class JdbiActivityTest {
 
     @Test
     void sumsOnlyChargesForTheCurrentPoll() {
-        db.useHandle(h->h.execute("INSERT INTO poll_run(id,x_account_id,started_at) VALUES (10,'',100)"));
+        db.useHandle(h -> h.execute("INSERT INTO poll_run(id,x_account_id,started_at) VALUES (10,'',100)"));
         var costs = new zone.ancap.mechamises.infrastructure.audit.adapter.out.JdbiExpenses(db);
         var expense = new zone.ancap.mechamises.domain.audit.Expense(
                 zone.ancap.mechamises.domain.audit.Category.X_MENTIONS,
-                new java.math.BigDecimal("0.001"),java.time.Instant.now());
-        ScopedValue.where(zone.ancap.mechamises.application.knowledge.service.QueryContext.POLL,10L)
-                .run(()->{costs.record(expense);costs.record(expense);});
+                new java.math.BigDecimal("0.001"),
+                java.time.Instant.now());
+        ScopedValue.where(zone.ancap.mechamises.application.knowledge.service.QueryContext.POLL, 10L)
+                .run(() -> {
+                    costs.record(expense);
+                    costs.record(expense);
+                });
         costs.record(expense);
         assertThat(activity.snapshot().polls().getFirst().usd()).isEqualByComparingTo("0.002");
     }
