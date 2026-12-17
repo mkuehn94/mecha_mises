@@ -273,6 +273,72 @@ paths:
                 items: {$ref: '#/components/schemas/Ignored'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
+  /failed:
+    get:
+      operationId: failedMentions
+      summary: Aufgegebene Mentions des aktiven Kontos ohne Entwurf, 50 pro Seite
+      x-permission: READ
+      parameters:
+      - name: page
+        in: query
+        schema: {type: integer, minimum: 1, default: 1}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/FailedMention'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /drafts/{id}/regenerate:
+    post:
+      operationId: regenerateDraft
+      summary: Offenen Entwurf mit neuen Quellen und neuem Text zur Prüfung vorlegen
+      x-permission: REVIEW
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Regenerate'}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /mentions/{id}/reprocess:
+    post:
+      operationId: reprocessMention
+      summary: Aufgegebene Mention neu verarbeiten und Ergebnis zur Prüfung vorlegen
+      x-permission: REVIEW
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Reprocess'}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '503': {$ref: '#/components/responses/Error503'}
   /drafts/{id}/edit:
     post:
       operationId: editDraft
@@ -1305,6 +1371,25 @@ components:
         reason: {type: string}
         detail: {type: string}
         at: {type: string}
+    FailedMention:
+      type: object
+      properties:
+        account: {type: string}
+        id: {type: string}
+        text: {type: string}
+        detail: {type: string}
+        attempts: {type: integer}
+    Regenerate:
+      type: object
+      required: [version]
+      properties:
+        version: {type: integer, minimum: 0}
+    Reprocess:
+      type: object
+      required: [account, attempts]
+      properties:
+        account: {type: string}
+        attempts: {type: integer, minimum: 0}
     Edit:
       type: object
       properties:

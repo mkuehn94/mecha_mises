@@ -44,6 +44,7 @@ GET benötigt `READ`, außer bei der Schlüsselverwaltung. Änderungen mit `vers
 | Betrieb und Notstopp | `/operations` | POST `/operations`, `/operations/stop` | OPERATE |
 | Meldungen und Telegram | `/operations/alerts` | PUT `/operations/alerts`, POST `/operations/alerts/{id}/ack`, `/operations/alerts/test` | OPERATE |
 | Entwürfe und Verlauf | `/drafts`, `/drafts/finished`, `/ignored` | POST `/drafts/{id}/edit`, `/drafts/{id}/deny` | REVIEW |
+| Erneute Bearbeitung | `/failed?page=1` | POST `/drafts/{id}/regenerate`, `/mentions/{id}/reprocess` | REVIEW |
 | Veröffentlichung auf X | `/drafts` | POST `/drafts/{id}/post` | PUBLISH |
 | Nachprüfung auf X | `/drafts/checks` | POST `/drafts/{id}/check` | REVIEW |
 | Zeitplan der Nachprüfung | `/settings/reconciliation` | POST `/settings/reconciliation` | CONFIGURE |
