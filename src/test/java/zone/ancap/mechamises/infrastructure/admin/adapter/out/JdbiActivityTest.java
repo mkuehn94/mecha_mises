@@ -1,0 +1,36 @@
+package zone.ancap.mechamises.infrastructure.admin.adapter.out;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.jdbi.v3.core.Jdbi;
+import org.junit.jupiter.api.Test;
+import zone.ancap.mechamises.application.admin.port.in.Activity.*;
+import zone.ancap.mechamises.infrastructure.config.TestDatabase;
+
+class JdbiActivityTest {
+    private final Jdbi db = TestDatabase.create();
+    private final JdbiActivity activity = new JdbiActivity(db);
+
+    @Test
+    void separatesAccountsAndFiltersByAuthorPollAndTime() {
+        db.useHandle(h -> {
+            h.execute("INSERT INTO poll_run(id,x_account_id,started_at) VALUES (10,'',100),(11,'other',200)");
+            h.execute("""
+                INSERT INTO mention(x_account_id,id,author_id,text,language,addresses_bot,received_at,poll_id)
+                VALUES ('','1','42','One','ENGLISH',1,101,10),('other','1','42','Other','ENGLISH',1,101,11),
+                ('','2','43','Two','ENGLISH',1,102,10)
+            """);
+            h.execute("""
+                INSERT INTO processing_step (x_account_id,mention_id,name,started_at,status,attempt)
+                VALUES ('','1','wiki',102,'running',1),('other','1','secret',103,'running',1)
+            """);
+        });
+        var snapshot = activity.snapshot();
+        assertThat(snapshot.polls()).extracting(Poll::id).containsExactly(10L);
+        assertThat(snapshot.queues()).contains(new Count("working", 1, 101), new Count("inbox", 1, 102));
+        var filter = new Filter("working", "42", 10L, 101L, 102L, 0);
+        assertThat(activity.entries(filter)).extracting(Entry::text).containsExactly("One");
+        assertThat(activity.steps("1")).extracting(Step::name).containsExactly("wiki");
+        assertThat(activity.entries(new Filter("", "43", 10L, null, 102L, 0))).isEmpty();
+    }
+}
