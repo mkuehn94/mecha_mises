@@ -46,11 +46,23 @@ public class McpWiki implements Wiki {
         }
     }
 
+    static final class IndexBuilding extends WikiUnavailableException {
+        IndexBuilding() {
+            super("The wiki is still building its search index");
+        }
+    }
+
+    List<String> tools() {
+        try (McpSyncClient client = connect()) {
+            return client.listTools().tools().stream().map(tool -> tool.name()).toList();
+        }
+    }
+
     @Override
     public List<SearchHit> search(String searchTerms, int maxHits) {
         SearchReply reply = call("wiki_search", Map.of("query", searchTerms, "limit", maxHits), SearchReply.class);
         if (reply.hits().isEmpty() && reply.indexBuilding()) {
-            throw new WikiUnavailableException("The wiki is still building its search index");
+            throw new IndexBuilding();
         }
         return reply.hits().stream().map(Hit::toSearchHit).toList();
     }
@@ -101,10 +113,10 @@ public class McpWiki implements Wiki {
     private record SearchReply(
             List<Hit> hits, @JsonProperty("index_building") boolean indexBuilding) {}
 
-    private record Hit(String path, String title, String heading, String snippet) {
+    private record Hit(String path, String title, String heading, String snippet, Double score) {
 
         private SearchHit toSearchHit() {
-            return new SearchHit(path, title, heading, snippet);
+            return new SearchHit(path, title, heading, snippet, score);
         }
     }
 
