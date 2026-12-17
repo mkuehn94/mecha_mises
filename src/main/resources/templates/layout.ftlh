@@ -3,23 +3,31 @@
 <#-- The frame around every page. Pages behind the login show the menu. -->
 <#macro page titleKey menu=true>
 <!DOCTYPE html>
-<html lang="<@spring.message "language"/>">
+<html lang="<@spring.message "language"/>" data-theme="${adminTheme!"system"}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><@spring.message titleKey/> · Mecha Mises</title>
     <link rel="stylesheet" href="<@spring.url "/style.css"/>">
 </head>
-<body>
+<body class="<#if menu>admin<#else>signin</#if>">
 <header>
-    <strong>Mecha Mises</strong>
+    <strong class="brand"><svg aria-hidden="true" viewBox="0 0 36 36" width="32" height="32"><rect width="36" height="36" rx="9" fill="currentColor"/><path d="M7 25V11l6 8 5-8 5 8 6-8v14" fill="none" stroke="var(--card)" stroke-width="3" stroke-linejoin="round"/></svg> Mecha Mises</strong>
     <#if menu>
         <nav>
-            <#list ["home.title:/", "drafts.title:/drafts", "finished.title:/drafts/finished", "ignored.title:/ignored", "persona.title:/persona", "settings.title:/settings"] as entry>
+            <#list ["home.title:/", "drafts.title:/drafts", "finished.title:/drafts/finished", "ignored.title:/ignored", "persona.title:/persona", "chat.title:/chat", "models.title:/models", "wikis.title:/wikis", "keys.title:/keys", "settings.title:/settings"] as entry>
                 <#assign parts = entry?split(":")>
                 <a href="<@spring.url parts[1]/>"<#if parts[0] == titleKey> aria-current="page"</#if>><@spring.message parts[0]/></a>
             </#list>
         </nav>
+        <form class="themes" method="post" action="<@spring.url "/theme"/>" aria-label="<@spring.message "theme.title"/>">
+            <small role="alert" hidden><@spring.message "theme.failed"/></small>
+            <@csrf/>
+            <#list ["system","day","night"] as mode>
+                <button name="theme" value="${mode}" aria-pressed="${((adminTheme!"system")==mode)?c}"><@spring.message "theme.${mode}"/></button>
+            </#list>
+        </form>
+        <script defer src="<@spring.url "/theme.js"/>"></script>
         <form method="post" action="<@spring.url "/logout"/>">
             <@csrf/>
             <button type="submit"><@spring.message "home.logout"/></button>
