@@ -8,7 +8,9 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -21,6 +23,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
+import tools.jackson.databind.json.JsonMapper;
 import zone.ancap.mechamises.application.admin.service.ManageKeys;
 import zone.ancap.mechamises.domain.admin.ApiKey.Permission;
 
@@ -45,12 +48,25 @@ class ApiContractTest {
     final Map<Route, Map<String, Object>> documented = new LinkedHashMap<>();
     final Map<Permission, String> credentials = new EnumMap<>(Permission.class);
 
+    private OpenApiSchema contract;
+    private final JsonMapper json = new JsonMapper();
+
+    @TestFactory
+    List<DynamicTest> requestAndResponseContracts() {
+        return actual.entrySet().stream()
+                .map(entry -> DynamicTest.dynamicTest(
+                        entry.getKey().toString(),
+                        () -> contract.verify(entry.getValue(), json.valueToTree(documented.get(entry.getKey())))))
+                .toList();
+    }
+
     @BeforeAll
     void load() throws IOException {
         var options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);
         var yaml = new Yaml(new SafeConstructor(options));
         Map<String, Object> spec = yaml.load(Files.readString(Path.of("docs/openapi.yaml")));
+        contract = new OpenApiSchema(json.valueToTree(spec));
         assertThat(spec.get("security")).isEqualTo(List.of(Map.of("bearer", List.of())));
         Map<String, Map<String, Map<String, Object>>> paths =
                 (Map<String, Map<String, Map<String, Object>>>) spec.get("paths");
