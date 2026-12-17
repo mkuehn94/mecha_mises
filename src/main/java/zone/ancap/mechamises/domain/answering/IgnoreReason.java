@@ -15,7 +15,9 @@ public enum IgnoreReason {
     /** The model kept writing replies that break the rules, such as replies with a link. */
     NO_ACCEPTABLE_REPLY(true),
     /** Handling the mention failed again and again, and it must not hold up the others. */
-    GAVE_UP(true);
+    GAVE_UP(true),
+    EXPIRED(false),
+    OPT_OUT(false);
 
     private final boolean costsMoney;
 

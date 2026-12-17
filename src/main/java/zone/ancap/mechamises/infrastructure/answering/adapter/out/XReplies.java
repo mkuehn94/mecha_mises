@@ -145,6 +145,14 @@ public class XReplies implements ReplyPublisher {
         return detail.isEmpty() ? "Status " + problem.getStatusCode() : detail;
     }
 
+    boolean originalExists(PostId mention) {
+        if (!budget.mayRead() || ops.current().stopped()) throw new PostingRefusedException("Posting paused", null);
+        var response = x.request(c -> c.posts().getById(mention.value()));
+        recordCost(Category.X_PARENT_POSTS, prices.otherPost());
+        return response.getData() != null
+                && mention.value().equals(response.getData().getId());
+    }
+
     private void recordCost(Category category, BigDecimal usd) {
         if (usd.signum() > 0) {
             expenses.record(new Expense(category, usd, clock.instant()));

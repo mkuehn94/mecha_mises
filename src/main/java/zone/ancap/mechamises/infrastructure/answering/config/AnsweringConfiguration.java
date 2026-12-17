@@ -117,7 +117,8 @@ public class AnsweringConfiguration {
     @Bean
     ReplyPublisher replyPublisher(
             Operations ops, XAccess x, XPrices prices, Expenses expenses, Jdbi db, LimitCheck limits) {
-        return new XReplies(x, prices, expenses, CLOCK, db, limits, ops);
+        return new zone.ancap.mechamises.infrastructure.answering.adapter.out.LiveDelivery(
+                new XReplies(x, prices, expenses, CLOCK, db, limits, ops), ops, db, CLOCK);
     }
 
     @Bean
@@ -157,7 +158,17 @@ public class AnsweringConfiguration {
             Inbox inbox,
             LimitCheck limitCheck,
             Literature literature,
-            HandleMention handleMention) {
-        return new AnswerMentions(source, inbox, limitCheck, literature, handleMention);
+            HandleMention handleMention,
+            Operations ops,
+            ReviewDrafts review,
+            Jdbi db,
+            IgnoredMentions ignored) {
+        return new AnswerMentions(
+                source,
+                inbox,
+                limitCheck,
+                literature,
+                new zone.ancap.mechamises.infrastructure.answering.adapter.out.LiveInbox(
+                        ops, handleMention, review, db, ignored, CLOCK));
     }
 }

@@ -22,7 +22,11 @@ import zone.ancap.mechamises.domain.answering.Source;
  * <p>If something fails, the exception is passed on and the mention can be handled again later. After too many failed
  * tries it is ignored, so that it does not hold up the others.
  */
-public class HandleMention {
+public class HandleMention implements java.util.function.Consumer<Mention> {
+    @Override
+    public void accept(Mention mention) {
+        handle(mention);
+    }
 
     private static final System.Logger log = System.getLogger(HandleMention.class.getName());
 

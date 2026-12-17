@@ -48,6 +48,12 @@ public class JdbiInbox implements Inbox, FailedTries {
     }
 
     int add(Handle handle, Mention mention, Long createdAt, Long pollId) {
+        if (zone.ancap.mechamises.domain.answering.ResponseWindow.optsOut(mention)) {
+            handle.execute(
+                    "INSERT OR IGNORE INTO opt_out SELECT account_id,?,? FROM current_bot",
+                    mention.author().value(),
+                    clock.millis());
+        }
         return handle.createUpdate(ADD)
                 .bind("id", mention.id().value())
                 .bind("author", mention.author().value())

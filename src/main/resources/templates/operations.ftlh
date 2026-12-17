@@ -8,7 +8,7 @@
 <input type="hidden" name="version" value="${policy.version()?c}">
 <section>
 <#list ["polling","stopped","automatic"] as name>
-<label><input name="${name}" type="checkbox" value="true" <#if policy[name]()>checked</#if> <#if name=="automatic" && !policy.account()?has_content>disabled</#if>> <@spring.message "operations.${name}"/></label>
+<label><@spring.message "operations.${name}"/> <select name="${name}"><option value="false" <#if !policy[name]()>selected</#if>>${de?then("Aus","Off")}</option><option value="true" <#if policy[name]()>selected</#if> <#if name=="automatic" && !policy.account()?has_content>disabled</#if>>${de?then("An","On")}</option></select></label>
 </#list>
 <p><@spring.message "operations.warning"/></p>
 </section>
