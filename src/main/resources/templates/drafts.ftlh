@@ -10,6 +10,9 @@
         </p>
     </#if>
     <#assign de=.lang == "de">
+    <p><a href="<@spring.url '/failed'/>"><@spring.message "failed.title"/></a></p>
+    <#if generated??><p role="status" class="notice">${de?then("Entwurf erstellt. Bitte vor dem Versand prüfen.","Draft generated. Review it before publishing.")}</p></#if>
+    <#if blocked??><p role="alert" class="notice error">${de?then("Neugenerierung nicht möglich","Cannot regenerate")} · ${blocked}</p></#if>
     <#if checkPolicy??><#include "reconciliation.ftlh"></#if>
     <#list drafts as draft>
         <article>
@@ -18,14 +21,25 @@
             <p class="reply">${draft.text()}</p>
             <#if draft.revisions()?has_content>
                 <details>
-                    <summary>${de?then("Änderungen","Edits")} · ${draft.version()}</summary>
-                    <#list draft.revisions() as edit>
-                        <p>${edit.editor().name()} · ${edit.at()}</p>
-                        <blockquote>${edit.previous().value()}</blockquote>
-                    </#list>
+                    <summary>${de?then("Versionen vergleichen","Compare versions")} · ${draft.version()+1}</summary>
+                    <table>
+                        <thead><tr><th>Version</th><th>${de?then("Antwort","Reply")}</th></tr></thead>
+                        <tbody>
+                        <#list draft.revisions() as edit>
+                            <tr><th scope="row">v${edit?index} · ${de?then("Ersetzt durch","Replaced by")} ${edit.editor().name()} · ${edit.at()}</th><td>${edit.previous().value()}</td></tr>
+                        </#list>
+                            <tr><th scope="row">v${draft.version()} · ${de?then("Aktuell","Current")}</th><td>${draft.text()}</td></tr>
+                        </tbody>
+                    </table>
                 </details>
             </#if>
             <#if draft.status() == "pending">
+                <form method="post" action="<@spring.url "/drafts/${draft.id()}/regenerate"/>">
+                    <@layout.csrf/>
+                    <input type="hidden" name="version" value="${draft.version()?c}">
+                    <button type="submit">${de?then("Neu generieren","Regenerate")}</button>
+                    <small>${de?then("Modellkosten möglich. Die aktuelle Version bleibt im Verlauf.", "Model costs may apply. The current version stays in history.")}</small>
+                </form>
                 <details>
                     <summary>${de?then("Bearbeiten","Edit")}</summary>
                     <form method="post" action="<@spring.url "/drafts/${draft.id()}/edit"/>">

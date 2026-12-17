@@ -50,6 +50,21 @@ class HandleMentionTest {
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
+    void manualProposalRechecksScreeningAndLeavesStorageToTheCaller() {
+        services.textsToWrite.add(GOOD_REPLY);
+        var proposal = handleMention.propose(question());
+        assertThat(proposal.text().value()).isEqualTo(GOOD_REPLY);
+        assertThat(proposal.sources()).isEqualTo(services.sources);
+        services.limitReached = Optional.of("INFERENCE_BUDGET");
+        assertThatThrownBy(() -> handleMention.propose(question())).hasMessage("INFERENCE_BUDGET");
+        services.limitReached = Optional.empty();
+        services.sources = List.of();
+        assertThatThrownBy(() -> handleMention.propose(question())).hasMessage("NO_SOURCE_FOUND");
+        assertThat(services.drafts).isEmpty();
+        assertThat(services.ignored).isEmpty();
+    }
+
+    @Test
     void draftsAReplyForReview() {
         services.textsToWrite.add(GOOD_REPLY);
 

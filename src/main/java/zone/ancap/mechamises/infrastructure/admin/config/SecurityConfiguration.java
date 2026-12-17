@@ -56,7 +56,11 @@ public class SecurityConfiguration {
                         .hasAuthority("CONFIGURE")
                         .requestMatchers("/api/v1/drafts/*/post")
                         .hasAuthority("PUBLISH")
-                        .requestMatchers("/api/v1/drafts/**", "/api/v1/chat/**", "/api/v1/cases/**")
+                        .requestMatchers(
+                                "/api/v1/mentions/*/reprocess",
+                                "/api/v1/drafts/**",
+                                "/api/v1/chat/**",
+                                "/api/v1/cases/**")
                         .hasAuthority("REVIEW")
                         .requestMatchers(
                                 "/api/v1/models/**",

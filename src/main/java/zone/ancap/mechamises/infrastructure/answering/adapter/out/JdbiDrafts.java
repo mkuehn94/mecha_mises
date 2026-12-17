@@ -148,8 +148,13 @@ public class JdbiDrafts implements Drafts {
         update.bind("postedAt", reply == null ? null : (Long) reply.postedAt().toEpochMilli());
     }
 
-    /** Sources never change, so saving a draft again leaves them alone. */
+    /** A regenerated reply may cite a different number of passages. */
     private static void saveSources(Handle handle, Draft draft) {
+        if (draft.version() > 0 && draft.status() instanceof Status.Pending) {
+            handle.execute(
+                    "DELETE FROM draft_source WHERE draft_id=?",
+                    draft.id().value().toString());
+        }
         for (int position = 0; position < draft.sources().size(); position++) {
             Source source = draft.sources().get(position);
             handle.createUpdate("""
