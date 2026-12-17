@@ -9,6 +9,14 @@ DOCS = Path(__file__).resolve().parent
 API = "/api/v1"
 
 
+class ContractLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        result = super().construct_mapping(node, deep)
+        if len(result) != len(node.value):
+            raise SystemExit(f"Duplicate mapping key near line {node.start_mark.line + 1}")
+        return result
+
+
 def mappings():
     for source in (DOCS.parent / "src/main/java").rglob("*.java"):
         code = source.read_text()
@@ -24,7 +32,7 @@ def mappings():
 
 
 def main():
-    spec = yaml.safe_load((DOCS / "openapi.yaml").read_text())
+    spec = yaml.load((DOCS / "openapi.yaml").read_text(), Loader=ContractLoader)
     expected = set(mappings())
     paths = spec["paths"]
     found = {(verb, path) for path, methods in paths.items() for verb in methods}
