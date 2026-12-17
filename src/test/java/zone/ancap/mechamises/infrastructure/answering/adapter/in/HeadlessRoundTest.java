@@ -239,8 +239,10 @@ class HeadlessRoundTest {
         assertThat(number("SELECT count(*) FROM active_ignored_mention")).isEqualTo(249);
         assertThat(number("SELECT count(*) FROM active_ignored_mention WHERE mention_id='1002' AND reason='EXPIRED'"))
                 .isOne();
-        assertThat(number("SELECT count(*) FROM active_processing_step WHERE mention_id='1001' AND status='done'"))
-                .isPositive();
+        assertThat(
+                        number(
+                                "SELECT count(DISTINCT name) FROM active_processing_step WHERE mention_id='1001' AND status='done' AND name IN ('screening','limits','search_terms','wiki','reply','validation','publish')"))
+                .isEqualTo(7);
         assertThat(inbox.waiting()).isEmpty();
         assertThat(posts).singleElement().asString().contains("Generated answer", "in_reply_to_tweet_id", "1001");
         verify(wiki).find("Inflation", Language.GERMAN);

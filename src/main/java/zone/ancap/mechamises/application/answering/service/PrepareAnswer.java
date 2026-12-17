@@ -13,7 +13,7 @@ public record PrepareAnswer(MentionScreening screening, ReplyComposer composer) 
     }
 
     private Composition screenAndAnswer(Mention mention, AnsweringSettings settings, ProcessingSteps steps) {
-        var rejection = steps.run("screening", () -> screening.screen(mention, settings));
+        var rejection = screening.screen(mention, settings, steps);
         if (rejection.isPresent()) {
             return new Composition.Failed(rejection.get());
         }

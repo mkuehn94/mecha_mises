@@ -33,30 +33,38 @@ public class ReplyComposer {
         if (sources.isEmpty()) {
             return failed(IgnoreReason.NO_SOURCE_FOUND, "Searched for: " + searchTerms);
         }
-        return steps.run("reply", () -> write(question, sources, maxLength))
+        return write(question, sources, maxLength, steps)
                 .orElseGet(() -> failed(
                         IgnoreReason.NO_SOURCE_FOUND,
                         "The sources do not answer the question. Searched for: " + searchTerms));
     }
 
     /** Gives the model one second chance if its first reply breaks a rule. Empty if the model declines to answer. */
-    private Optional<Composition> write(Question question, List<Source> sources, int maxLength) {
-        return writer.write(question, sources, maxLength).flatMap(text -> {
-            try {
-                return Optional.of(new Composition.Written(ReplyText.fitting(text, maxLength), sources));
-            } catch (UnacceptableReplyException problem) {
-                raiseAlarm(problem, text);
-                return rewrite(question, sources, maxLength, text, problem.getMessage());
-            }
-        });
+    private Optional<Composition> write(Question question, List<Source> sources, int maxLength, ProcessingSteps steps) {
+        return steps.run("reply", () -> writer.write(question, sources, maxLength))
+                .flatMap(text -> {
+                    try {
+                        return Optional.of(new Composition.Written(
+                                steps.run("validation", () -> ReplyText.fitting(text, maxLength)), sources));
+                    } catch (UnacceptableReplyException problem) {
+                        raiseAlarm(problem, text);
+                        return rewrite(question, sources, maxLength, text, problem.getMessage(), steps);
+                    }
+                });
     }
 
     private Optional<Composition> rewrite(
-            Question question, List<Source> sources, int maxLength, String rejectedText, String problem) {
-        return writer.rewrite(question, sources, maxLength, rejectedText, problem)
+            Question question,
+            List<Source> sources,
+            int maxLength,
+            String rejectedText,
+            String problem,
+            ProcessingSteps steps) {
+        return steps.run("rewrite", () -> writer.rewrite(question, sources, maxLength, rejectedText, problem))
                 .map(text -> {
                     try {
-                        return new Composition.Written(ReplyText.fitting(text, maxLength), sources);
+                        return new Composition.Written(
+                                steps.run("validation", () -> ReplyText.fitting(text, maxLength)), sources);
                     } catch (UnacceptableReplyException secondProblem) {
                         raiseAlarm(secondProblem, text);
                         return failed(IgnoreReason.NO_ACCEPTABLE_REPLY, secondProblem.getMessage());
