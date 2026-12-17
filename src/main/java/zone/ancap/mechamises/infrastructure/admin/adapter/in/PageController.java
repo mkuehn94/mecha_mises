@@ -9,12 +9,17 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.server.ResponseStatusException;
 import zone.ancap.mechamises.application.admin.port.in.Activity;
+import zone.ancap.mechamises.application.admin.port.in.Statistics;
 import zone.ancap.mechamises.application.answering.port.in.Gauge;
 import zone.ancap.mechamises.application.answering.port.in.LimitReport;
 import zone.ancap.mechamises.application.audit.port.out.Expenses;
@@ -36,18 +41,21 @@ class PageController {
     private final LimitReport limits;
     private final Expenses expenses;
     private final Activity activity;
+    private final Statistics statistics;
 
     PageController(
             Connections connections,
             XProperties xProperties,
             LimitReport limits,
             Expenses expenses,
-            Activity activity) {
+            Activity activity,
+            Statistics statistics) {
         this.connections = connections;
         this.xProperties = xProperties;
         this.limits = limits;
         this.expenses = expenses;
         this.activity = activity;
+        this.statistics = statistics;
     }
 
     @GetMapping("/login")
@@ -72,8 +80,24 @@ class PageController {
                 Instant.now().toEpochMilli());
     }
 
+    @GetMapping("/api/v1/stats")
+    @ResponseBody
+    Dashboard stats(@ModelAttribute("period") Dashboard.Filter filter) {
+        return Dashboard.load(statistics, filter, Instant.now().toEpochMilli());
+    }
+
+    @GetMapping("/stats/{name}")
+    String detail(@PathVariable String name, @ModelAttribute("period") Dashboard.Filter filter, Model model) {
+        Dashboard dashboard = stats(filter);
+        if (!dashboard.charts().containsKey(name)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        model.addAttribute("dashboard", dashboard);
+        model.addAttribute("name", name);
+        return "stat";
+    }
+
     @GetMapping("/")
-    String home(Principal principal, Model model) {
+    String home(Principal principal, Model model, @ModelAttribute("period") Dashboard.Filter filter) {
+        model.addAttribute("dashboard", stats(filter));
         Overview overview = overview();
         model.addAttribute("snapshot", overview.activity());
         model.addAttribute("working", overview.working());
