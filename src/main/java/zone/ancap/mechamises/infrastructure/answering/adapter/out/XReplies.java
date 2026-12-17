@@ -27,7 +27,7 @@ public class XReplies implements ReplyPublisher {
 
     private static final int TOO_MANY_REQUESTS = 429;
 
-    private record Cursor(String token, int pageSize) {}
+    private record Cursor(String token, int pageSize, Reply candidate) {}
 
     private static final List<String> FIELDS = List.of("created_at", "referenced_posts");
 
@@ -84,32 +84,47 @@ public class XReplies implements ReplyPublisher {
     @Override
     public Optional<Reply> findReplyTo(PostId mention, ReplyText expected) {
         String account = x.account().id();
-        var cursor = db.withHandle(h -> h.createQuery(
-                        "SELECT next_token,page_size FROM reply_check WHERE x_account_id=? AND mention_id=?")
-                .bind(0, account)
-                .bind(1, mention.value())
-                .map((row, ctx) -> new Cursor(row.getString(1), row.getInt(2)))
-                .findOne()
-                .orElseGet(
-                        () -> new Cursor(null, new JdbiReplyChecks(db).current().pageSize())));
-        String token = cursor.token();
+        var cursor = resume(account, mention);
         for (int page = 0; page < ops.current().checkPages() && !ops.current().stopped() && budget.mayRead(); page++) {
-            var result = readPage(account, mention, token, cursor.pageSize());
-            var match = matchingReply(result, mention, expected);
-            token = result.getMeta() == null ? null : result.getMeta().getNextToken();
-            if (match.isPresent() || token == null) {
+            var result = readPage(account, mention, cursor.token(), cursor.pageSize());
+            var candidate = matchingReply(result, mention, expected, cursor.candidate());
+            var token = result.getMeta() == null ? null : result.getMeta().getNextToken();
+            if (token == null) {
                 clear(account, mention);
-                return match;
+                return Optional.ofNullable(candidate);
             }
-            String next = token;
-            db.useHandle(h -> h.execute(
-                    "INSERT OR REPLACE INTO reply_check VALUES (?,?,?,?)",
-                    account,
-                    mention.value(),
-                    next,
-                    cursor.pageSize()));
+            cursor = new Cursor(token, cursor.pageSize(), candidate);
+            save(account, mention, cursor);
         }
         throw new ServiceUnavailableException("X (reply check incomplete)", null);
+    }
+
+    private Cursor resume(String account, PostId mention) {
+        return db.withHandle(h -> h.createQuery(
+                        "SELECT next_token,page_size,candidate_id,candidate_time FROM reply_check WHERE x_account_id=? AND mention_id=?")
+                .bind(0, account)
+                .bind(1, mention.value())
+                .map((row, ctx) -> new Cursor(
+                        row.getString(1),
+                        row.getInt(2),
+                        row.getString(3) == null
+                                ? null
+                                : new Reply(new PostId(row.getString(3)), Instant.parse(row.getString(4)))))
+                .findOne()
+                .orElseGet(
+                        () -> new Cursor(null, new JdbiReplyChecks(db).current().pageSize(), null)));
+    }
+
+    private void save(String account, PostId mention, Cursor cursor) {
+        var candidate = cursor.candidate();
+        db.useHandle(h -> h.execute(
+                "INSERT OR REPLACE INTO reply_check (x_account_id,mention_id,next_token,page_size,candidate_id,candidate_time) VALUES (?,?,?,?,?,?)",
+                account,
+                mention.value(),
+                cursor.token(),
+                cursor.pageSize(),
+                candidate == null ? null : candidate.id().value(),
+                candidate == null ? null : candidate.postedAt().toString()));
     }
 
     private void clear(String account, PostId mention) {
@@ -137,16 +152,26 @@ public class XReplies implements ReplyPublisher {
         }
     }
 
-    private Optional<Reply> matchingReply(Schemas.GetUsersPostsResponse response, PostId mention, ReplyText expected) {
+    private Reply matchingReply(
+            Schemas.GetUsersPostsResponse response, PostId mention, ReplyText expected, Reply candidate) {
+        if (response.getErrors() != null && !response.getErrors().isEmpty())
+            throw new ServiceUnavailableException("X (partial reply page)", null);
         List<Schemas.Post> posts = response.getData() == null ? List.of() : response.getData();
 
         for (var post : posts) {
             if (!XPosts.isReplyTo(post, mention.value())) continue;
-            if (!expected.value().equals(post.getText()))
-                throw new ServiceUnavailableException("X (different reply already exists)", null);
-            return Optional.of(new Reply(new PostId(post.getId()), Instant.parse(post.getCreatedAt())));
+            candidate = verifyCandidate(post, expected, candidate);
         }
-        return Optional.empty();
+        return candidate;
+    }
+
+    private static Reply verifyCandidate(Schemas.Post post, ReplyText expected, Reply candidate) {
+        if (!expected.value().equals(post.getText()))
+            throw new ServiceUnavailableException("X (different reply already exists)", null);
+        var found = new Reply(new PostId(post.getId()), Instant.parse(post.getCreatedAt()));
+        if (candidate != null && !candidate.equals(found))
+            throw new ServiceUnavailableException("X (multiple matching replies)", null);
+        return found;
     }
 
     /** Anything else than a clear no leaves open whether the reply was posted. */
