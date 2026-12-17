@@ -4,7 +4,8 @@ A bot that answers libertarian questions on X: factual, to the point, grounded i
 literature, and posted only after a human has approved the reply.
 
 **Status:** early. The application starts, the architecture rules are in place, and the `answering` domain
-knows drafts and their approval lifecycle. It does not talk to X, the wiki or a language model yet.
+triages mentions and knows drafts and their approval lifecycle. The `policy` domain knows limits and budgets.
+Nothing connects them yet, and the application does not talk to X, the wiki or a language model yet.
 
 ## Requirements
 

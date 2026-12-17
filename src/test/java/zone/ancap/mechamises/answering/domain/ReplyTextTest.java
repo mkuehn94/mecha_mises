@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ReplyTextTest {
 
@@ -46,5 +48,29 @@ class ReplyTextTest {
     void rejectsTextWithoutContent() {
         assertThatThrownBy(() -> new ReplyText("  \n")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ReplyText(null)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "See https://mises.org/library",
+                "See HTTP://example.test",
+                "See www.example.test",
+                "See mises.org for more",
+                "Siehe mises.de."
+            })
+    void rejectsLinksBecauseXChargesFarMoreForThem(String textWithLink) {
+        assertThatThrownBy(() -> new ReplyText(textWithLink)).isInstanceOf(ReplyContainsLinkException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "Rothbard, The Ethics of Liberty, ch. 22",
+                "Das gilt z.B. für Geld.Der Staat druckt es.",
+                "Prices rose by 3.5 percent."
+            })
+    void acceptsSourcesNamedInWordsAndOrdinaryPunctuation(String textWithoutLink) {
+        assertThat(new ReplyText(textWithoutLink).value()).isEqualTo(textWithoutLink);
     }
 }
