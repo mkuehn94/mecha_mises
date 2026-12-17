@@ -18,7 +18,7 @@ import java.util.StringJoiner;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jdbi.v3.core.Jdbi;
-import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -41,9 +41,14 @@ import zone.ancap.mechamises.domain.answering.Source;
 import zone.ancap.mechamises.domain.inference.Completion;
 import zone.ancap.mechamises.domain.xaccount.*;
 
-@SpringBootTest(properties = "mecha-mises.limits.daily-x-budget=25.00")
+@SpringBootTest(
+        properties = {
+            "mecha-mises.limits.daily-x-budget=25.00",
+            "logging.level.zone.ancap.mechamises.application.answering.service.HandleMention=WARN"
+        })
 @AutoConfigureMockMvc
-@DirtiesContext
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@org.junit.jupiter.api.parallel.Execution(org.junit.jupiter.api.parallel.ExecutionMode.SAME_THREAD)
 class HeadlessRoundTest {
     @Autowired
     MockMvc mvc;
@@ -79,6 +84,7 @@ class HeadlessRoundTest {
     private static final List<String> requests = new CopyOnWriteArrayList<>();
     private static final List<String> posts = new CopyOnWriteArrayList<>();
     private static final AtomicBoolean unavailable = new AtomicBoolean(true);
+    private static volatile boolean timeout;
     private String bearer;
 
     @DynamicPropertySource
@@ -91,13 +97,17 @@ class HeadlessRoundTest {
                 () -> "http://127.0.0.1:" + x.getAddress().getPort());
     }
 
-    @AfterAll
-    static void shutdown() {
+    @AfterEach
+    void shutdown() {
         if (x != null) x.stop(0);
     }
 
-    @Test
-    void resumesAfterOutageAndPostsOnlyOnceForTheCorrectAccount() throws Exception {
+    @org.junit.jupiter.api.BeforeEach
+    void prepare() throws Exception {
+        requests.clear();
+        posts.clear();
+        unavailable.set(true);
+        timeout = false;
         connect("77");
         enableAutomaticReplies();
         when(model.complete(any()))
@@ -105,7 +115,36 @@ class HeadlessRoundTest {
                         new Completion("Inflation", 1, 1, BigDecimal.ZERO),
                         new Completion("Generated answer", 1, 1, BigDecimal.ZERO));
         when(wiki.find("Inflation", Language.GERMAN)).thenReturn(List.of(new Source("German wiki", "Source text")));
+    }
 
+    @Test
+    void recoversLostConfirmationOnTheFourthPageWithoutSendingAgain() throws Exception {
+        timeout = true;
+        assertThatThrownBy(answers::run).isInstanceOf(ServiceUnavailableException.class);
+        assertThat(posts).hasSize(1);
+        var draft = db.withHandle(h -> h.createQuery("SELECT id FROM active_draft WHERE status='approved'")
+                .mapTo(String.class)
+                .one());
+        var version = number("SELECT version FROM active_draft");
+        var retry = post("/api/v1/drafts/{id}/post", draft)
+                .header("Authorization", bearer)
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                .contentType("application/json")
+                .content("{\"version\":" + version + ",\"retry\":true}");
+        int before = requests.size();
+        mvc.perform(retry).andExpect(status().isNoContent());
+        checkPublished();
+        assertThat(requests).hasSize(before + 4);
+        assertThat(requests.getLast()).contains("pagination_token=fourth");
+        mvc.perform(retry).andExpect(status().isConflict());
+        keys.revoke(ManageKeys.Actor.operator("tester"), keys.list().getFirst().id());
+        mvc.perform(retry).andExpect(status().isUnauthorized());
+        assertThat(requests).hasSize(before + 4);
+        assertThat(posts).hasSize(1);
+    }
+
+    @Test
+    void resumesAfterOutageAndPostsOnlyOnceForTheCorrectAccount() throws Exception {
         assertThatThrownBy(answers::run).isInstanceOf(ServiceUnavailableException.class);
         assertThat(number("SELECT count(*) FROM active_mention")).isEqualTo(200);
         assertThat(number("SELECT count(*) FROM polling_state WHERE since_id IS NULL AND next_token='third'"))
@@ -191,20 +230,36 @@ class HeadlessRoundTest {
             requests.add(uri.toString());
             switch (exchange.getRequestMethod() + " " + uri.getPath()) {
                 case "GET /2/users/77/mentions" -> mentions(exchange, uri.getQuery());
-                case "GET /2/users/77/tweets" -> send(exchange, 200, "{\"meta\":{\"result_count\":0}}");
+                case "GET /2/users/77/tweets" -> timeline(exchange, uri.getQuery());
                 case "GET /2/tweets/1001" ->
                     send(exchange, 200, "{\"data\":{\"id\":\"1001\",\"text\":\"Was ist Inflation?\"}}");
                 case "POST /2/tweets" -> {
                     posts.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-                    send(exchange, 201, "{\"data\":{\"id\":\"3001\",\"text\":\"Generated answer\"}}");
+                    if (timeout) send(exchange, 504, "{\"title\":\"Gateway Timeout\"}");
+                    else send(exchange, 201, "{\"data\":{\"id\":\"3001\",\"text\":\"Generated answer\"}}");
                 }
                 default -> send(exchange, 404, "{}");
             }
         }
     }
 
+    private static void timeline(HttpExchange exchange, String query) throws IOException {
+        if (posts.isEmpty()) {
+            send(exchange, 200, "{\"meta\":{\"result_count\":0}}");
+        } else if (query.contains("pagination_token=fourth")) {
+            var response = new org.springframework.core.io.ClassPathResource("scenarios/posted-reply.json");
+            send(exchange, 200, response.getContentAsString(StandardCharsets.UTF_8));
+        } else {
+            String next = query.contains("pagination_token=third")
+                    ? "fourth"
+                    : query.contains("pagination_token=second") ? "third" : "second";
+            send(exchange, 200, "{\"meta\":{\"result_count\":0,\"next_token\":\"" + next + "\"}}");
+        }
+    }
+
     private static void mentions(HttpExchange exchange, String query) throws IOException {
-        if (query.contains("pagination_token=third")) {
+        if (timeout) send(exchange, 200, page(1001, 1, ""));
+        else if (query.contains("pagination_token=third")) {
             if (unavailable.get()) send(exchange, 503, "{\"title\":\"Unavailable\"}");
             else send(exchange, 200, page(1050, 50, ""));
         } else if (query.contains("pagination_token=second")) send(exchange, 200, page(1150, 100, "third"));
