@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -18,18 +17,24 @@ import java.util.StringJoiner;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.jdbi.v3.core.Jdbi;
-import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.json.JsonMapper;
 import zone.ancap.mechamises.application.admin.service.ManageKeys;
 import zone.ancap.mechamises.application.answering.port.in.Operations;
+import zone.ancap.mechamises.application.answering.port.out.CaseReviewer;
 import zone.ancap.mechamises.application.answering.port.out.Inbox;
 import zone.ancap.mechamises.application.answering.port.out.Literature;
 import zone.ancap.mechamises.application.answering.service.*;
@@ -37,13 +42,19 @@ import zone.ancap.mechamises.application.inference.port.out.LanguageModel;
 import zone.ancap.mechamises.application.xaccount.port.out.Connections;
 import zone.ancap.mechamises.domain.admin.ApiKey.Permission;
 import zone.ancap.mechamises.domain.answering.Language;
+import zone.ancap.mechamises.domain.answering.ReviewCase;
 import zone.ancap.mechamises.domain.answering.Source;
 import zone.ancap.mechamises.domain.inference.Completion;
 import zone.ancap.mechamises.domain.xaccount.*;
 
-@SpringBootTest(properties = "mecha-mises.limits.daily-x-budget=25.00")
+@SpringBootTest(
+        properties = {
+            "mecha-mises.limits.daily-x-budget=25.00",
+            "logging.level.zone.ancap.mechamises.application.answering.service.HandleMention=WARN"
+        })
 @AutoConfigureMockMvc
-@DirtiesContext
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
+@Execution(ExecutionMode.SAME_THREAD)
 class HeadlessRoundTest {
     @Autowired
     MockMvc mvc;
@@ -66,6 +77,12 @@ class HeadlessRoundTest {
     @Autowired
     Operations operations;
 
+    @Autowired
+    ReviewCases cases;
+
+    @MockitoBean
+    CaseReviewer reviewer;
+
     @MockitoBean
     MentionPolling schedule;
 
@@ -79,6 +96,15 @@ class HeadlessRoundTest {
     private static final List<String> requests = new CopyOnWriteArrayList<>();
     private static final List<String> posts = new CopyOnWriteArrayList<>();
     private static final AtomicBoolean unavailable = new AtomicBoolean(true);
+
+    private enum Scenario {
+        PAGINATION,
+        TIMEOUT,
+        MANUAL,
+        REVIEW
+    }
+
+    private static volatile Scenario scenario;
     private String bearer;
 
     @DynamicPropertySource
@@ -91,21 +117,108 @@ class HeadlessRoundTest {
                 () -> "http://127.0.0.1:" + x.getAddress().getPort());
     }
 
-    @AfterAll
-    static void shutdown() {
+    @AfterEach
+    void shutdown() {
         if (x != null) x.stop(0);
+    }
+
+    @BeforeEach
+    void prepare() throws Exception {
+        requests.clear();
+        posts.clear();
+        unavailable.set(true);
+        scenario = Scenario.PAGINATION;
+        connect("77");
+        authorize();
+        automatic(true);
+        var fixture = new JsonMapper().readValue(fixture("german-answer"), GermanAnswer.class);
+        when(model.complete(any())).thenReturn(fixture.query(), fixture.answer());
+        when(wiki.find("Inflation", Language.GERMAN)).thenReturn(fixture.sources());
+    }
+
+    private record GermanAnswer(Completion query, List<Source> sources, Completion answer) {}
+
+    private static String fixture(String name) throws IOException {
+        return new ClassPathResource("scenarios/" + name + ".json").getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void requiresAnIndependentSupportedReviewBeforePublishingAnUnverifiedAnswer() throws Exception {
+        scenario = Scenario.REVIEW;
+        mvc.perform(post("/api/v1/cases/policy")
+                        .header("Authorization", bearer)
+                        .contentType("application/json")
+                        .content("""
+                    {"account":"77","version":0,"reason":"NO_SOURCE_FOUND","useModel":true,
+                    "allowPublish":true,"dailyLimit":1.00,"prompt":"Check evidence before resolving."}
+                    """))
+                .andExpect(status().isNoContent());
+        when(wiki.find("Inflation", Language.GERMAN)).thenReturn(List.of());
+        when(reviewer.evaluate(any(), any()))
+                .thenReturn(new JsonMapper().readValue(fixture("review-supported"), ReviewCase.Evaluation.class));
+        answers.run();
+        assertThat(posts).isEmpty();
+        mvc.perform(get("/api/v1/cases").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries[0].item.reason").value("NO_SOURCE_FOUND"));
+        cases.next();
+        cases.next();
+        verify(reviewer).evaluate(any(), any());
+        checkPublished();
+        assertThat(posts).hasSize(1);
+    }
+
+    @Test
+    void manualModeKeepsTheDraftAndBudgetExhaustionStopsFurtherReads() throws Exception {
+        scenario = Scenario.MANUAL;
+        automatic(false);
+        answers.run();
+        mvc.perform(get("/api/v1/drafts").header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].text").value("Generated answer"));
+        assertThat(posts).isEmpty();
+        assertThat(requests).hasSize(1);
+        mvc.perform(post("/api/v1/settings/spending")
+                        .header("Authorization", bearer)
+                        .contentType("application/json")
+                        .content(fixture("stop-x-spending")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.xBudget").value(0));
+        automatic(true);
+        answers.run();
+        assertThat(requests).hasSize(1);
+        assertThat(number("SELECT count(*) FROM active_draft WHERE status='pending'"))
+                .isOne();
+    }
+
+    @Test
+    void recoversLostConfirmationOnTheFourthPageWithoutSendingAgain() throws Exception {
+        scenario = Scenario.TIMEOUT;
+        assertThatThrownBy(answers::run).isInstanceOf(ServiceUnavailableException.class);
+        assertThat(posts).hasSize(1);
+        var draft = db.withHandle(h -> h.createQuery("SELECT id FROM active_draft WHERE status='approved'")
+                .mapTo(String.class)
+                .one());
+        var version = number("SELECT version FROM active_draft");
+        var retry = post("/api/v1/drafts/{id}/post", draft)
+                .header("Authorization", bearer)
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                .contentType("application/json")
+                .content("{\"version\":" + version + ",\"retry\":true}");
+        int before = requests.size();
+        mvc.perform(retry).andExpect(status().isNoContent());
+        checkPublished();
+        assertThat(requests).hasSize(before + 4);
+        assertThat(requests.getLast()).contains("pagination_token=fourth");
+        mvc.perform(retry).andExpect(status().isConflict());
+        keys.revoke(ManageKeys.Actor.operator("tester"), keys.list().getFirst().id());
+        mvc.perform(retry).andExpect(status().isUnauthorized());
+        assertThat(requests).hasSize(before + 4);
+        assertThat(posts).hasSize(1);
     }
 
     @Test
     void resumesAfterOutageAndPostsOnlyOnceForTheCorrectAccount() throws Exception {
-        connect("77");
-        enableAutomaticReplies();
-        when(model.complete(any()))
-                .thenReturn(
-                        new Completion("Inflation", 1, 1, BigDecimal.ZERO),
-                        new Completion("Generated answer", 1, 1, BigDecimal.ZERO));
-        when(wiki.find("Inflation", Language.GERMAN)).thenReturn(List.of(new Source("German wiki", "Source text")));
-
         assertThatThrownBy(answers::run).isInstanceOf(ServiceUnavailableException.class);
         assertThat(number("SELECT count(*) FROM active_mention")).isEqualTo(200);
         assertThat(number("SELECT count(*) FROM polling_state WHERE since_id IS NULL AND next_token='third'"))
@@ -154,23 +267,26 @@ class HeadlessRoundTest {
                 now.minusSeconds(1200));
     }
 
-    private void enableAutomaticReplies() throws Exception {
+    private void authorize() {
         bearer = "Bearer "
                 + keys.create(
                                 ManageKeys.Actor.operator("tester"),
                                 "acceptance",
-                                Set.of(Permission.OPERATE, Permission.READ, Permission.PUBLISH),
+                                Set.of(Permission.OPERATE, Permission.READ, Permission.PUBLISH, Permission.CONFIGURE),
                                 Instant.now().plusSeconds(1200))
                         .secret();
+    }
+
+    private void automatic(boolean enabled) throws Exception {
         mvc.perform(post("/api/v1/operations")
                         .header("Authorization", bearer)
                         .contentType("application/json")
                         .content("""
-                {"account":"77","version":%d,"polling":true,"stopped":false,"automatic":true,
+                {"account":"77","version":%d,"polling":true,"stopped":false,"automatic":%s,
                 "intervalSeconds":60,"maxPauseSeconds":3600,"pageSize":100,"pagesPerRound":5,"maxAgeHours":24,"checkPages":5}
-                """.formatted(operations.current().version())))
+                """.formatted(operations.current().version(), enabled)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.automatic").value(true));
+                .andExpect(jsonPath("$.automatic").value(enabled));
     }
 
     private void checkPublished() throws Exception {
@@ -191,20 +307,35 @@ class HeadlessRoundTest {
             requests.add(uri.toString());
             switch (exchange.getRequestMethod() + " " + uri.getPath()) {
                 case "GET /2/users/77/mentions" -> mentions(exchange, uri.getQuery());
-                case "GET /2/users/77/tweets" -> send(exchange, 200, "{\"meta\":{\"result_count\":0}}");
+                case "GET /2/users/77/tweets" -> timeline(exchange, uri.getQuery());
                 case "GET /2/tweets/1001" ->
                     send(exchange, 200, "{\"data\":{\"id\":\"1001\",\"text\":\"Was ist Inflation?\"}}");
                 case "POST /2/tweets" -> {
                     posts.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-                    send(exchange, 201, "{\"data\":{\"id\":\"3001\",\"text\":\"Generated answer\"}}");
+                    if (scenario == Scenario.TIMEOUT) send(exchange, 504, "{\"title\":\"Gateway Timeout\"}");
+                    else send(exchange, 201, "{\"data\":{\"id\":\"3001\",\"text\":\"Generated answer\"}}");
                 }
                 default -> send(exchange, 404, "{}");
             }
         }
     }
 
+    private static void timeline(HttpExchange exchange, String query) throws IOException {
+        if (posts.isEmpty()) {
+            send(exchange, 200, "{\"meta\":{\"result_count\":0}}");
+        } else if (query.contains("pagination_token=fourth")) {
+            send(exchange, 200, fixture("posted-reply"));
+        } else {
+            String next = query.contains("pagination_token=third")
+                    ? "fourth"
+                    : query.contains("pagination_token=second") ? "third" : "second";
+            send(exchange, 200, "{\"meta\":{\"result_count\":0,\"next_token\":\"" + next + "\"}}");
+        }
+    }
+
     private static void mentions(HttpExchange exchange, String query) throws IOException {
-        if (query.contains("pagination_token=third")) {
+        if (scenario != Scenario.PAGINATION) send(exchange, 200, page(1001, 1, ""));
+        else if (query.contains("pagination_token=third")) {
             if (unavailable.get()) send(exchange, 503, "{\"title\":\"Unavailable\"}");
             else send(exchange, 200, page(1050, 50, ""));
         } else if (query.contains("pagination_token=second")) send(exchange, 200, page(1150, 100, "third"));

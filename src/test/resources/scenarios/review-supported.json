@@ -1,0 +1,8 @@
+{
+  "model": "advanced-fixture",
+  "reply": "Generated answer",
+  "explanation": "German source supports the answer.",
+  "cost": 0.02,
+  "sources": [{"title": "Alternative wiki source", "passage": "A verified passage."}],
+  "resolved": true
+}
