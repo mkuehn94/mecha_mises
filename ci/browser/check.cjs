@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {setTimeout: delay} = require('node:timers/promises');
+const {localX, connect, review} = require('./review.cjs');
 const {chromium} = require('playwright-core');
 
 const target = path.resolve(__dirname, '../../target');
@@ -16,17 +17,18 @@ const password = randomUUID();
 const unreachable = 'https://127.0.0.1:1';
 fs.mkdirSync(reports, {recursive: true});
 
-function start() {
+function start(x) {
     return spawn('java', [
         '-jar', path.join(target, 'mecha-mises.jar'),
         '--server.address=127.0.0.1', '--server.port=0',
         '--mecha-mises.inference.base-url=' + unreachable,
         '--mecha-mises.wiki.german-url=' + unreachable + '/de',
         '--mecha-mises.wiki.english-url=' + unreachable + '/en',
-        '--mecha-mises.x.api-url=' + unreachable
+        '--mecha-mises.x.api-url=' + x.url
     ], {
         cwd: work,
         env: {
+            X_CLIENT_ID: 'fixture', X_CLIENT_SECRET: randomUUID(), TOKEN_ENCRYPTION_KEY: randomUUID(),
             PATH: process.env.PATH, HOME: work, ADMIN_USERNAME: 'browser', ADMIN_PASSWORD: password,
             MECHA_MISES_DATABASE: path.join(work, 'browser.db'), POLLING_ENABLED: 'false'
         },
@@ -114,14 +116,15 @@ async function testPages(page, base, label) {
     }
 }
 
-async function exercise(browser, base, locale, js, width) {
+async function exercise(browser, base, locale, js, width, x) {
     const label = [locale, js ? 'js' : 'html', width].join('-');
     const errors = [];
-    const page = await browser.newPage({locale, javaScriptEnabled: js, viewport: {width, height: 900}});
-    page.setDefaultTimeout(8000);
+    const context = await browser.newContext({locale, javaScriptEnabled: js, viewport: {width, height: 900}});
+    context.setDefaultTimeout(10000);
+    const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
     page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
-    await page.route('**/*', route => {
+    await context.route('**/*', route => {
         if (route.request().url().startsWith(base)) return route.continue();
         errors.push('Unexpected request outside the application');
         return route.abort();
@@ -140,11 +143,13 @@ async function exercise(browser, base, locale, js, width) {
         await page.locator('button[type=submit]').click();
         await page.waitForURL(base);
         assert.equal(await page.locator('html').getAttribute('lang'), locale.slice(0, 2));
+        if (x.posts.length === 0) await connect(page, base);
         const day = await verifyTheme(page, 'day');
         const night = await verifyTheme(page, 'night');
         assert.notEqual(day, night, 'Theme selection must change rendered colours');
         await chart(page, js);
         await queues(page, js);
+        await review(page, base, path.join(work, 'browser.db'), x, js, locale === 'de-DE');
         await testPages(page, base, label);
         await page.locator('nav a[href$="/chat"]').click();
         await page.locator('form[method="post"][action$="/chat"] button[type=submit]').click();
@@ -160,22 +165,26 @@ async function exercise(browser, base, locale, js, width) {
         await page.screenshot({path: path.join(reports, label + '.png'), fullPage: true});
         throw error;
     } finally {
-        await page.close();
+        await context.close();
     }
 }
 exercise.created = 0;
 
 async function main() {
-    const server = start();
+    const x = await localX();
+    const server = start(x);
     let browser;
     try {
         const base = await address(server);
         browser = await chromium.launch({executablePath: process.env.CHROMIUM_BIN});
         for (const js of [true, false]) {
-            await exercise(browser, base, 'de-DE', js, 1440);
-            await exercise(browser, base, 'en-US', js, 360);
+            await exercise(browser, base, 'de-DE', js, 1440, x);
+            await exercise(browser, base, 'en-US', js, 360, x);
         }
+        assert.deepEqual(x.unexpected, []);
+        assert.equal(x.posts.length, 4);
     } finally {
+        x.close();
         if (browser) await browser.close();
         if (server.exitCode === null) {
             const stopped = once(server, 'exit');
