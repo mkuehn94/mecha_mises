@@ -3,6 +3,7 @@ package zone.ancap.mechamises.application.answering.service;
 import java.util.List;
 import java.util.Optional;
 import zone.ancap.mechamises.application.answering.port.out.Literature;
+import zone.ancap.mechamises.application.answering.port.out.ProcessingSteps;
 import zone.ancap.mechamises.application.answering.port.out.ReplyWriter;
 import zone.ancap.mechamises.application.answering.port.out.SearchTermFinder;
 import zone.ancap.mechamises.domain.answering.IgnoreReason;
@@ -26,13 +27,13 @@ public class ReplyComposer {
         this.writer = writer;
     }
 
-    Composition compose(Question question, int maxLength) {
-        String searchTerms = searchTermFinder.searchTermsFor(question);
-        List<Source> sources = literature.find(searchTerms, question.language());
+    Composition compose(Question question, int maxLength, ProcessingSteps steps) {
+        String searchTerms = steps.run("search_terms", () -> searchTermFinder.searchTermsFor(question));
+        List<Source> sources = steps.run("wiki", () -> literature.find(searchTerms, question.language()));
         if (sources.isEmpty()) {
             return failed(IgnoreReason.NO_SOURCE_FOUND, "Searched for: " + searchTerms);
         }
-        return write(question, sources, maxLength)
+        return steps.run("reply", () -> write(question, sources, maxLength))
                 .orElseGet(() -> failed(
                         IgnoreReason.NO_SOURCE_FOUND,
                         "The sources do not answer the question. Searched for: " + searchTerms));

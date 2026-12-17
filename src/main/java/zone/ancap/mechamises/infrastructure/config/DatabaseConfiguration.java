@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 public class DatabaseConfiguration {
 
     @Bean
+    @org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization
     Jdbi jdbi(DataSource dataSource) {
         return Jdbi.create(dataSource);
     }
