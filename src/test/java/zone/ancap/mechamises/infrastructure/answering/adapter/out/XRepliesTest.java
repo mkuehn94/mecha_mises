@@ -45,6 +45,7 @@ class XRepliesTest {
     private int status = 201;
     private String body = "{}";
     private XReplies replies;
+    private final org.jdbi.v3.core.Jdbi db = TestDatabase.create();
 
     @BeforeEach
     void startServer() throws IOException {
@@ -60,7 +61,7 @@ class XRepliesTest {
                 ReservationsTest.forTest(expenses),
                 expenses,
                 Clock.fixed(NOW, ZoneOffset.UTC),
-                TestDatabase.create(),
+                db,
                 () -> true,
                 new JdbiOperations(
                         TestDatabase.create(), true, java.time.Duration.ofSeconds(60), java.time.Duration.ofHours(1)));
@@ -69,6 +70,19 @@ class XRepliesTest {
     @AfterEach
     void stopServer() {
         server.stop(0);
+    }
+
+    @Test
+    void resumesWithTheOriginalPageSizeAfterConfigurationChanges() {
+        status = 200;
+        body = "{}";
+        db.useHandle(h -> h.execute("INSERT INTO reply_check VALUES('77','1001','next',12)"));
+        new JdbiReplyChecks(db)
+                .save(new zone.ancap.mechamises.domain.answering.CheckPolicy("", 0, true, 0, 20, 3, 7), "admin");
+        assertThat(replies.findReplyTo(MENTION, TEXT)).isEmpty();
+        assertThat(replies.findReplyTo(MENTION, TEXT)).isEmpty();
+        assertThat(requests.getFirst()).contains("pagination_token=next", "max_results=12");
+        assertThat(requests.getLast()).contains("max_results=7");
     }
 
     @Test
