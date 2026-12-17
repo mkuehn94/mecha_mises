@@ -30,7 +30,7 @@ public record ReviewCases(
                 case TAKE -> move(item, Owner.HUMAN, text, actor, null);
                 case DENY -> move(item, Owner.DENIED, text, actor, null);
                 case DRAFT -> move(item, Owner.DRAFT, text, actor, draft(item, text, List.of()));
-                case MODEL -> assess(item, cases.policy(item.reason()), operations.current(), actor, false);
+                case MODEL -> assess(item, cases.policy(item.reason()), operations.current(), actor, false, text);
             }
         }
     }
@@ -43,7 +43,7 @@ public record ReviewCases(
             for (var item : cases.open()) {
                 var policy = cases.policy(item.reason());
                 if (item.eligible(policy, mode, clock.instant())) {
-                    assess(item, policy, mode, "automatic", true);
+                    assess(item, policy, mode, "automatic", true, item.text());
                     return;
                 }
             }
@@ -66,10 +66,10 @@ public record ReviewCases(
                 && limits.gauges().stream().noneMatch(g -> g.used().compareTo(g.allowed()) >= 0);
     }
 
-    private void assess(ReviewCase item, Policy policy, RunPolicy mode, String actor, boolean automatic) {
+    private void assess(ReviewCase item, Policy policy, RunPolicy mode, String actor, boolean automatic, String text) {
         if (item.owner() == Owner.MODEL || mode.stopped() || !item.fresh(mode, clock.instant()))
             throw new IllegalArgumentException();
-        move(item, Owner.MODEL, item.text(), actor, null);
+        move(item, Owner.MODEL, text, actor, null);
         var running = cases.get(item.mention());
         if (running.revision() != item.revision() + 1) return;
         Evaluation result = evaluate(running, policy);

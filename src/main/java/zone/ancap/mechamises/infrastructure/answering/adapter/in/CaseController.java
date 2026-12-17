@@ -48,9 +48,30 @@ public record CaseController(Cases cases, ReviewCases review, ModelSelection mod
         return submit(() -> review.act(command, actor.getName()));
     }
 
+    public record PolicyForm(
+            String account,
+            IgnoreReason reason,
+            int version,
+            Boolean useModel,
+            Boolean allowPublish,
+            java.math.BigDecimal dailyLimit,
+            String prompt) {
+        Policy policy() {
+            return new Policy(
+                    account,
+                    reason,
+                    version,
+                    Boolean.TRUE.equals(useModel),
+                    Boolean.TRUE.equals(allowPublish),
+                    dailyLimit,
+                    prompt,
+                    null);
+        }
+    }
+
     @PostMapping("/cases/policy")
-    String configure(@ModelAttribute Policy policy, Principal actor) {
-        return submit(() -> cases.configure(policy, actor.getName()));
+    String configure(@ModelAttribute PolicyForm form, Principal actor) {
+        return submit(() -> cases.configure(form.policy(), actor.getName()));
     }
 
     private static String submit(Runnable action) {

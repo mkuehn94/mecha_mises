@@ -29,7 +29,7 @@ public record ModelReviewer(
         Override the normal output format. Return exactly three lines only if the answer is fully supported:
         RESOLVED
         the reply in the requested language
-        an explanation identifying the supporting passage
+        an explanation containing the exact title of one of the supporting passages
         Otherwise return only DEFER.
         """;
 
@@ -54,7 +54,12 @@ public record ModelReviewer(
 
     static Evaluation parse(String prior, String model, Completion answer, List<Source> sources) {
         var lines = answer.text().strip().lines().toList();
-        if (lines.size() != 3 || !lines.getFirst().equals("RESOLVED"))
+        if (lines.size() != 3
+                || !lines.getFirst().equals("RESOLVED")
+                || lines.get(1).strip().toUpperCase(java.util.Locale.ROOT).startsWith("IGNORE")
+                || sources.stream()
+                        .noneMatch(source ->
+                                !source.title().isBlank() && lines.get(2).contains(source.title())))
             return new Evaluation(model, prior, "DEFER", answer.costInUsd(), sources, false);
         return new Evaluation(model, lines.get(1), lines.get(2), answer.costInUsd(), sources, true);
     }
