@@ -46,7 +46,8 @@ class JdbiActivity implements Activity {
             var counts = h.createQuery(ENTRIES + "SELECT queue, count(*), min(received_at) FROM entries GROUP BY queue")
                     .map((r, ctx) -> new Count(r.getString(1), r.getLong(2), r.getLong(3)))
                     .list();
-            var polls = h.createQuery("SELECT * FROM active_poll_run ORDER BY started_at DESC,id DESC LIMIT 10")
+            var polls = h.createQuery(
+                            "SELECT * FROM active_poll_run ORDER BY started_at DESC,id DESC LIMIT (SELECT page_size FROM active_overview_setting)")
                     .map((r, ctx) -> new Poll(
                             r.getLong("id"),
                             r.getLong("started_at"),
@@ -61,20 +62,21 @@ class JdbiActivity implements Activity {
     }
 
     @Override
-    public List<Entry> entries(Filter filter) {
+    public List<Entry> entries(Filter filter, int size) {
         return db.withHandle(h -> h.createQuery(ENTRIES + """
             SELECT * FROM entries
             WHERE (:queue IS NULL OR :queue='' OR queue=:queue) AND (:author IS NULL OR :author='' OR author_id=:author)
              AND (:poll IS NULL OR poll_id=:poll)
              AND (:from IS NULL OR received_at>=:from) AND (:until IS NULL OR received_at<:until)
-            ORDER BY received_at DESC,id DESC LIMIT 51 OFFSET :offset
+            ORDER BY received_at DESC,id DESC LIMIT :limit OFFSET :offset
             """)
                 .bind("queue", filter.queue())
                 .bind("author", filter.author())
                 .bind("poll", filter.poll())
                 .bind("from", filter.from())
                 .bind("until", filter.until())
-                .bind("offset", filter.page() == null ? 0 : 50L * filter.page())
+                .bind("limit", size + 1)
+                .bind("offset", filter.page() == null ? 0 : (long) size * filter.page())
                 .map((r, ctx) -> entry(r))
                 .list());
     }

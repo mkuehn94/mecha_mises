@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import zone.ancap.mechamises.application.admin.port.in.Activity;
 import zone.ancap.mechamises.application.admin.port.in.Alerts;
+import zone.ancap.mechamises.application.admin.port.in.OverviewSettings;
 import zone.ancap.mechamises.application.admin.port.in.Statistics;
 import zone.ancap.mechamises.application.answering.port.in.Gauge;
 import zone.ancap.mechamises.application.answering.port.in.LimitReport;
@@ -30,6 +31,7 @@ import zone.ancap.mechamises.infrastructure.xaccount.config.XProperties;
 /** Serves the login page and the overview. */
 @Controller
 class PageController {
+    private final OverviewSettings preferences;
 
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("HH:mm 'UTC'").withZone(ZoneOffset.UTC);
@@ -47,6 +49,7 @@ class PageController {
     private final Statistics statistics;
 
     PageController(
+            OverviewSettings preferences,
             zone.ancap.mechamises.application.answering.port.in.Operations operations,
             Connections connections,
             XProperties xProperties,
@@ -55,6 +58,7 @@ class PageController {
             Activity activity,
             Alerts alerts,
             Statistics statistics) {
+        this.preferences = preferences;
         this.alerts = alerts;
         this.operations = operations;
         this.connections = connections;
@@ -84,9 +88,12 @@ class PageController {
     @GetMapping("/api/v1/overview")
     @ResponseBody
     Overview overview() {
+        int size = preferences.current().pageSize();
         return new Overview(
                 activity.snapshot(),
-                activity.entries(new Activity.Filter("working", null, null, null, null, 0)),
+                activity.entries(new Activity.Filter("working", null, null, null, null, 0), size).stream()
+                        .limit(size)
+                        .toList(),
                 limits.gauges(),
                 costsToday(),
                 alerts.active(),

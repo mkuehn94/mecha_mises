@@ -13,7 +13,8 @@
     </div>
     <p><@spring.message "home.loggedInAs"/> <strong>${username}</strong></p>
 
-    <div data-live>
+    <#include "overview-settings.ftlh">
+    <div data-live data-refresh="${overviewPolicy.refreshSeconds()?c}">
         <@a.refresh/>
         <@notices.active incidents/>
         <@a.cards/>
