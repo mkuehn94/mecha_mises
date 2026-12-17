@@ -71,6 +71,24 @@ public class JdbiDrafts implements Drafts {
     }
 
     @Override
+    public boolean claim(UUID requestId, Draft draft, Operator operator, boolean retry) {
+        return jdbi.withHandle(h -> h.createUpdate("""
+            INSERT INTO publication_request(request_id,draft_id,version,operator,retry)
+            SELECT :requestId,id,version,:operator,:retry FROM active_draft
+            WHERE id=:id AND version=:version AND status=:status
+            ON CONFLICT(request_id) DO NOTHING
+            """)
+                        .bind("requestId", requestId.toString())
+                        .bind("operator", operator.name())
+                        .bind("retry", retry)
+                        .bind("id", draft.id().value().toString())
+                        .bind("version", draft.version())
+                        .bind("status", draft.status().name())
+                        .execute()
+                == 1);
+    }
+
+    @Override
     public Optional<Draft> find(DraftId id) {
         return jdbi.withHandle(handle -> handle.createQuery("SELECT * FROM active_draft WHERE id = :id")
                 .bind("id", id.value().toString())

@@ -4,9 +4,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import zone.ancap.mechamises.application.answering.port.out.DraftAllowance;
 import zone.ancap.mechamises.application.answering.port.out.Drafts;
 import zone.ancap.mechamises.application.answering.port.out.FailedTries;
@@ -20,6 +23,7 @@ import zone.ancap.mechamises.domain.answering.Draft;
 import zone.ancap.mechamises.domain.answering.DraftId;
 import zone.ancap.mechamises.domain.answering.IgnoredMention;
 import zone.ancap.mechamises.domain.answering.Language;
+import zone.ancap.mechamises.domain.answering.Operator;
 import zone.ancap.mechamises.domain.answering.PostId;
 import zone.ancap.mechamises.domain.answering.Question;
 import zone.ancap.mechamises.domain.answering.Source;
@@ -105,6 +109,13 @@ class FakeServices
     @Override
     public int add(PostId mention) {
         return failedTries.merge(mention, 1, Integer::sum);
+    }
+
+    private final Set<UUID> attempted = new HashSet<>();
+
+    @Override
+    public boolean claim(UUID requestId, Draft draft, Operator operator, boolean retry) {
+        return attempted.add(requestId);
     }
 
     @Override
