@@ -26,6 +26,12 @@ class CreateFirstAccountTest {
     }
 
     @Test
+    void acceptsExactlyTwelveCharacters() {
+        assertThat(createFirstAccount.create("admin", "twelve-chars")).isTrue();
+        assertThat(accounts.find("admin")).contains(new Account("admin", "hash of twelve-chars"));
+    }
+
+    @Test
     void leavesExistingAccountsAlone() {
         accounts.save(new Account("someone", "their hash"));
 
