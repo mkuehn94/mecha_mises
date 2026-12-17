@@ -53,7 +53,13 @@ record OpenApiSchema(JsonNode spec) {
         var path = p.getAnnotation(PathVariable.class);
         if (path != null) parameters.put(new ParameterKey("path", p.getName(), path.required()), p.getType());
         var query = p.getAnnotation(RequestParam.class);
-        if (query != null) parameters.put(new ParameterKey("query", p.getName(), query.required()), p.getType());
+        if (query != null)
+            parameters.put(
+                    new ParameterKey(
+                            "query",
+                            p.getName(),
+                            query.required() && query.defaultValue().equals(ValueConstants.DEFAULT_NONE)),
+                    p.getType());
     }
 
     private void payload(String label, Type type, JsonNode envelope) {
