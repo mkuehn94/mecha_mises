@@ -584,7 +584,7 @@ paths:
                 - type: array
                   items: {type: string}
                 - type: array
-                  items: {type: object}
+                  items: {$ref: '#/components/schemas/SearchHit'}
                 - {type: string}
             text/plain:
               schema: {type: string}
@@ -1272,7 +1272,10 @@ components:
       type: object
       properties:
         previous: {$ref: '#/components/schemas/Previous'}
-        editor: {type: object}
+        editor:
+          type: object
+          properties:
+            name: {type: string}
         at: {type: string, format: date-time}
     Draft:
       type: object
@@ -1373,6 +1376,15 @@ components:
           - {type: string, format: date-time}
           - {type: 'null'}
         stale: {type: boolean}
+    SearchHit:
+      type: object
+      properties:
+        path: {type: string}
+        pageTitle: {type: string}
+        heading: {type: string}
+        snippet: {type: string}
+        score: {type: [number, 'null']}
+        introduction: {type: boolean}
     WikiServer:
       type: object
       properties:
