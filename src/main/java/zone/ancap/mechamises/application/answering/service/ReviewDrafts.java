@@ -49,7 +49,7 @@ public class ReviewDrafts {
                 return;
             }
             if (draft.status() instanceof Status.Approved) {
-                Optional<Reply> earlierReply = publisher.findReplyTo(draft.mention());
+                Optional<Reply> earlierReply = publisher.findReplyTo(draft.mention(), draft.text());
                 drafts.save(draft.markPosted(earlierReply.orElseGet(() -> publish(draft))));
                 return;
             }
@@ -65,7 +65,7 @@ public class ReviewDrafts {
             expireOverdue();
             Draft draft = get(id);
             Optional<Reply> earlierReply = draft.status() instanceof Status.Approved
-                    ? publisher.findReplyTo(draft.mention())
+                    ? publisher.findReplyTo(draft.mention(), draft.text())
                     : Optional.empty();
             drafts.save(earlierReply.map(draft::markPosted).orElseGet(() -> draft.deny(operator, clock.instant())));
         }

@@ -113,8 +113,8 @@ public class AnsweringConfiguration {
     }
 
     @Bean
-    ReplyPublisher replyPublisher(XAccess x, XPrices prices, Expenses expenses) {
-        return new XReplies(x, prices, expenses, CLOCK);
+    ReplyPublisher replyPublisher(XAccess x, XPrices prices, Expenses expenses, Jdbi db, LimitCheck limits) {
+        return new XReplies(x, prices, expenses, CLOCK, db, limits);
     }
 
     @Bean

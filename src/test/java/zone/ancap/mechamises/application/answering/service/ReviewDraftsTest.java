@@ -229,7 +229,7 @@ class ReviewDraftsTest {
         }
 
         @Override
-        public Optional<Reply> findReplyTo(PostId mention) {
+        public Optional<Reply> findReplyTo(PostId mention, ReplyText expected) {
             calls.add("look for " + mention.value());
             if (lookupFailure != null) {
                 throw lookupFailure;

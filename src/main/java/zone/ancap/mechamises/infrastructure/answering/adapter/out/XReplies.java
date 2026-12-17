@@ -8,6 +8,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import org.jdbi.v3.core.Jdbi;
+import zone.ancap.mechamises.application.answering.port.out.ReadingAllowance;
 import zone.ancap.mechamises.application.answering.port.out.ReplyPublisher;
 import zone.ancap.mechamises.application.answering.service.PostingRefusedException;
 import zone.ancap.mechamises.application.answering.service.ServiceUnavailableException;
@@ -30,16 +32,21 @@ public class XReplies implements ReplyPublisher {
     private final XPrices prices;
     private final Expenses expenses;
     private final Clock clock;
+    private final Jdbi db;
+    private final ReadingAllowance budget;
 
-    public XReplies(XAccess x, XPrices prices, Expenses expenses, Clock clock) {
+    public XReplies(XAccess x, XPrices prices, Expenses expenses, Clock clock, Jdbi db, ReadingAllowance budget) {
         this.x = x;
         this.prices = prices;
         this.expenses = expenses;
         this.clock = clock;
+        this.db = db;
+        this.budget = budget;
     }
 
     @Override
     public Reply publish(PostId mention, ReplyText text) {
+        if (!budget.mayRead()) throw new PostingRefusedException("X budget exhausted", null);
         var post = new Schemas.CreatePostsRequest()
                 .text(text.value())
                 .reply(new Schemas.CreatePostsReply().inReplyToTweetId(mention.value()));
@@ -59,20 +66,60 @@ public class XReplies implements ReplyPublisher {
     }
 
     @Override
-    public Optional<Reply> findReplyTo(PostId mention) {
+    public Optional<Reply> findReplyTo(PostId mention, ReplyText expected) {
+        String account = x.account().id();
+        String token = db.withHandle(
+                h -> h.createQuery("SELECT next_token FROM reply_check WHERE x_account_id=? AND mention_id=?")
+                        .bind(0, account)
+                        .bind(1, mention.value())
+                        .mapTo(String.class)
+                        .findOne()
+                        .orElse(null));
+        for (int page = 0; page < 5 && budget.mayRead(); page++) {
+            var result = readPage(account, mention, token);
+            var match = matchingReply(result, mention, expected);
+            token = result.getMeta() == null ? null : result.getMeta().getNextToken();
+            if (match.isPresent() || token == null) {
+                clear(account, mention);
+                return match;
+            }
+            String next = token;
+            db.useHandle(h ->
+                    h.execute("INSERT OR REPLACE INTO reply_check VALUES (?,?,?)", account, mention.value(), next));
+        }
+        throw new ServiceUnavailableException("X (reply check incomplete)", null);
+    }
+
+    private void clear(String account, PostId mention) {
+        db.useHandle(h ->
+                h.execute("DELETE FROM reply_check WHERE x_account_id=? AND mention_id=?", account, mention.value()));
+    }
+
+    private Schemas.GetUsersPostsResponse readPage(String account, PostId mention, String token) {
         var options = new GetPostsOptions()
                 .sinceId(mention.value())
                 .maxResults(MOST_POSTS)
                 .postFields(FIELDS);
-        String account = x.account().id();
-        Schemas.GetUsersPostsResponse response =
-                x.request(client -> client.users().getPosts(account, options));
+        if (token != null) options.paginationToken(token);
+        try {
+            return x.request(client -> client.users().getPosts(account, options));
+        } catch (ServiceUnavailableException ex) {
+            if (ex.getCause() instanceof XApiException problem && problem.getStatusCode() == 400)
+                clear(account, mention);
+            throw ex;
+        }
+    }
+
+    private Optional<Reply> matchingReply(Schemas.GetUsersPostsResponse response, PostId mention, ReplyText expected) {
         List<Schemas.Post> posts = response.getData() == null ? List.of() : response.getData();
         recordCost(Category.X_OWN_POSTS, prices.ownRead().multiply(BigDecimal.valueOf(posts.size())));
-        return posts.stream()
-                .filter(post -> XPosts.isReplyTo(post, mention.value()))
-                .findFirst()
-                .map(post -> new Reply(new PostId(post.getId()), Instant.parse(post.getCreatedAt())));
+        for (var post : posts) {
+            if (!XPosts.isReplyTo(post, mention.value())) continue;
+            if (!expected.value().equals(post.getText()))
+                throw new ServiceUnavailableException("X (different reply already exists)", null);
+            return Optional.of(new Reply(new PostId(post.getId()), Instant.parse(post.getCreatedAt())));
+        }
+        return Optional.empty();
     }
 
     /** Anything else than a clear no leaves open whether the reply was posted. */
