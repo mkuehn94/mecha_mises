@@ -71,6 +71,24 @@ class ReviewDraftsTest {
     }
 
     @Test
+    void requiresAnExplicitRetryAndANewRequestIdAfterATimeout() {
+        writeDraft(NOW);
+        var first = UUID.randomUUID();
+        var second = UUID.randomUUID();
+        x.problem = new ServiceUnavailableException("X", null);
+        assertThatThrownBy(() -> review.requestPublication(ID, OPERATOR, 0, first, false))
+                .isSameAs(x.problem);
+        assertThatThrownBy(() -> review.requestPublication(ID, OPERATOR, 0, first, true))
+                .isInstanceOf(java.util.ConcurrentModificationException.class);
+        assertThatThrownBy(() -> review.requestPublication(ID, OPERATOR, 0, second, false))
+                .isInstanceOf(java.util.ConcurrentModificationException.class);
+        assertThat(x.calls).hasSize(1);
+        x.problem = null;
+        review.requestPublication(ID, OPERATOR, 0, second, true);
+        assertStatus(new Posted(REVIEW, REPLY));
+    }
+
+    @Test
     void neverContactsXForAnUnknownDraft() {
         assertThatThrownBy(() -> review.post(ID, OPERATOR))
                 .isInstanceOf(NoSuchElementException.class)

@@ -3,15 +3,38 @@
 
 <@layout.page titleKey="drafts.title">
     <#if result??>
-        <p role="status" class="notice <#if !["posted", "denied"]?seq_contains(result)>error</#if>">
-            <@spring.message "drafts.result.${result}"/> <#if detail??>${detail}</#if>
+        <p role="status" class="notice <#if !["posted", "denied", "edited"]?seq_contains(result)>error</#if>">
+            <#if result == "edited">${(.lang=="de")?then("Entwurf gespeichert.","Draft saved.")}
+            <#elseif result == "invalid">${(.lang=="de")?then("Ungültige Antwort.","Invalid reply.")}
+            <#else><@spring.message "drafts.result.${result}"/></#if> <#if detail??>${detail}</#if>
         </p>
     </#if>
+    <#assign de=.lang == "de">
     <#list drafts as draft>
         <article>
             <@layout.mention draft.mention()/>
             <p class="label"><@spring.message "drafts.reply"/> · ${draft.writtenAt()}</p>
             <p class="reply">${draft.text()}</p>
+            <#if draft.revisions()?has_content>
+                <details>
+                    <summary>${de?then("Änderungen","Edits")} · ${draft.version()}</summary>
+                    <#list draft.revisions() as edit>
+                        <p>${edit.editor().name()} · ${edit.at()}</p>
+                        <blockquote>${edit.previous().value()}</blockquote>
+                    </#list>
+                </details>
+            </#if>
+            <#if draft.status() == "pending">
+                <details>
+                    <summary>${de?then("Bearbeiten","Edit")}</summary>
+                    <form method="post" action="<@spring.url "/drafts/${draft.id()}/edit"/>">
+                        <@layout.csrf/>
+                        <input type="hidden" name="version" value="${draft.version()?c}">
+                        <textarea aria-label="${de?then("Antwort","Reply")}" name="text" rows="4" required>${draft.text()}</textarea>
+                        <button type="submit">${de?then("Entwurf speichern","Save draft")}</button>
+                    </form>
+                </details>
+            </#if>
             <#if draft.sources()?has_content>
                 <details>
                     <summary><@spring.message "drafts.sources"/> (${draft.sources()?size})</summary>
@@ -27,10 +50,14 @@
             <div class="actions">
                 <form method="post" action="<@spring.url "/drafts/${draft.id()}/post"/>">
                     <@layout.csrf/>
+                    <input type="hidden" name="version" value="${draft.version()?c}">
+                    <input type="hidden" name="requestId" value="${requestId}">
+                    <input type="hidden" name="retry" value="${(draft.status() == 'approved')?c}">
                     <button type="submit" class="primary"><@spring.message (draft.status() == "approved")?then("drafts.tryAgain", "drafts.post")/></button>
                 </form>
                 <form method="post" action="<@spring.url "/drafts/${draft.id()}/deny"/>">
                     <@layout.csrf/>
+                    <input type="hidden" name="version" value="${draft.version()?c}">
                     <button type="submit"><@spring.message "drafts.deny"/></button>
                 </form>
             </div>

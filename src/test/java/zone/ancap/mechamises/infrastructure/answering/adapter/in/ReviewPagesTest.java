@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jdbi.v3.core.Jdbi;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,12 +32,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import zone.ancap.mechamises.application.admin.service.ManageKeys;
 import zone.ancap.mechamises.application.answering.port.out.Drafts;
 import zone.ancap.mechamises.application.answering.port.out.IgnoredMentions;
 import zone.ancap.mechamises.application.answering.port.out.Inbox;
 import zone.ancap.mechamises.application.answering.port.out.ReplyPublisher;
 import zone.ancap.mechamises.application.answering.service.PostingRefusedException;
 import zone.ancap.mechamises.application.answering.service.ServiceUnavailableException;
+import zone.ancap.mechamises.domain.admin.ApiKey.Permission;
 import zone.ancap.mechamises.domain.answering.AuthorId;
 import zone.ancap.mechamises.domain.answering.Draft;
 import zone.ancap.mechamises.domain.answering.DraftId;
@@ -100,6 +103,45 @@ class ReviewPagesTest {
                 true)));
         drafts.save(draft);
         when(x.publish(MENTION, draft.text())).thenReturn(REPLY);
+    }
+
+    @Autowired
+    private ManageKeys keys;
+
+    @Test
+    void canEditInTheBrowserAndOnlyPublishTheReviewedVersionViaApi() throws Exception {
+        String path = "/drafts/" + draft.id().value();
+        mvc.perform(post(path + "/edit")
+                        .with(user("tester"))
+                        .with(csrf())
+                        .param("version", "0")
+                        .param("text", "Edited reply"))
+                .andExpect(flash().attribute("result", "edited"));
+        show("/drafts").andExpect(content().string(containsString("Edited reply")));
+        String auth = "Bearer "
+                + keys.create(
+                                ManageKeys.Actor.operator("tester"),
+                                "Writer",
+                                Set.of(Permission.PUBLISH),
+                                Instant.now().plusSeconds(1200))
+                        .secret();
+        String key = UUID.randomUUID().toString();
+        mvc.perform(post("/api/v1" + path + "/post")
+                        .header("Authorization", auth)
+                        .header("Idempotency-Key", key)
+                        .contentType("application/json")
+                        .content("{\"version\":0,\"retry\":false}"))
+                .andExpect(status().isConflict());
+        verify(x, never()).publish(any(), any());
+        var edited = new ReplyText("Edited reply");
+        when(x.publish(MENTION, edited)).thenReturn(REPLY);
+        mvc.perform(post("/api/v1" + path + "/post")
+                        .header("Authorization", auth)
+                        .header("Idempotency-Key", key)
+                        .contentType("application/json")
+                        .content("{\"version\":1,\"retry\":false}"))
+                .andExpect(status().isNoContent());
+        verify(x).publish(MENTION, edited);
     }
 
     @Test
@@ -208,6 +250,11 @@ class ReviewPagesTest {
 
     private ResultActions press(String button) throws Exception {
         return mvc.perform(post("/drafts/" + draft.id().value() + "/" + button)
+                .param("requestId", UUID.randomUUID().toString())
+                .param(
+                        "retry",
+                        Boolean.toString(
+                                drafts.find(draft.id()).orElseThrow().status() instanceof Draft.Status.Approved))
                 .with(user("tester"))
                 .with(csrf()));
     }
