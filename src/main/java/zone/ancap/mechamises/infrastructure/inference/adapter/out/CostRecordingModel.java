@@ -44,7 +44,7 @@ public class CostRecordingModel implements LanguageModel {
         return switch (purpose) {
             case CLASSIFICATION -> Category.CLASSIFICATION;
             case SEARCH_TERMS -> Category.SEARCH_TERMS;
-            case REPLY -> Category.REPLY;
+            case REPLY, REVIEW -> Category.REPLY;
         };
     }
 }

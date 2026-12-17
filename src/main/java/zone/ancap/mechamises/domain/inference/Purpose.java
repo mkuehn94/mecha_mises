@@ -4,5 +4,6 @@ package zone.ancap.mechamises.domain.inference;
 public enum Purpose {
     CLASSIFICATION,
     SEARCH_TERMS,
-    REPLY
+    REPLY,
+    REVIEW
 }
