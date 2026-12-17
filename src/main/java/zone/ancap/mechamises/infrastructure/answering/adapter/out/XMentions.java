@@ -13,7 +13,6 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.util.HtmlUtils;
-import zone.ancap.mechamises.application.answering.port.out.MentionSource;
 import zone.ancap.mechamises.application.audit.port.out.Expenses;
 import zone.ancap.mechamises.application.xaccount.port.out.Connections;
 import zone.ancap.mechamises.application.xaccount.service.NotConnectedException;
@@ -29,7 +28,7 @@ import zone.ancap.mechamises.domain.xaccount.XAccount;
 import zone.ancap.mechamises.infrastructure.answering.config.XPrices;
 
 /** Reads the mentions of the connected account with X's official Java SDK, and records what that costs. */
-public class XMentions implements MentionSource {
+public class XMentions {
 
     private static final Logger log = LoggerFactory.getLogger(XMentions.class);
 
@@ -37,7 +36,7 @@ public class XMentions implements MentionSource {
     private static final int MOST_MENTIONS = 100;
 
     private static final List<String> FIELDS =
-            List.of("author_id", "display_text_range", "lang", "note_post", "referenced_posts");
+            List.of("created_at", "author_id", "display_text_range", "lang", "note_post", "referenced_posts");
     private static final List<String> WITH_REFERENCED_POSTS = List.of("referenced_posts");
     private static final Pattern LEADING_TAGS = Pattern.compile("^(?:@\\w+\\s*)*");
 
@@ -55,15 +54,23 @@ public class XMentions implements MentionSource {
         this.clock = clock;
     }
 
-    @Override
     public boolean isConnected() {
         return x.isConnected();
     }
 
-    @Override
-    public List<Mention> newerThan(Optional<PostId> newestKnown) {
+    record Item(Mention mention, Instant createdAt) {}
+
+    record Page(List<Item> items, String next) {
+        List<Mention> mentions() {
+            return items.stream().map(Item::mention).toList();
+        }
+    }
+
+    Page page(Optional<PostId> newestKnown, String token, Instant end, int size) {
         XAccount account = x.account();
-        GetMentionsOptions options = optionsFor(newestKnown);
+        GetMentionsOptions options = optionsFor(newestKnown).maxResults(size);
+        if (token != null) options.paginationToken(token);
+        if (end != null) options.endTime(end.toString());
         Schemas.GetUsersMentionsResponse response =
                 x.request(client -> client.users().getMentions(account.id(), options));
         List<Schemas.Post> posts = orEmpty(response.getData());
@@ -72,16 +79,14 @@ public class XMentions implements MentionSource {
                 : orEmpty(response.getIncludes().getPosts());
         recordCost(Category.X_MENTIONS, prices.ownRead(), posts.size());
         recordCost(Category.X_PARENT_POSTS, prices.otherPost(), referencedPosts.size());
-        if (posts.size() == MOST_MENTIONS
-                && response.getMeta() != null
-                && response.getMeta().getNextToken() != null) {
-            log.warn(
-                    "There are more than {} new mentions. Only the newest are read, older ones are skipped",
-                    MOST_MENTIONS);
-        }
-        return posts.stream()
-                .map(post -> toMention(post, referencedPosts, account))
-                .toList();
+        String next = response.getMeta() == null ? null : response.getMeta().getNextToken();
+        return new Page(
+                posts.stream()
+                        .map(post -> new Item(
+                                toMention(post, referencedPosts, account),
+                                post.getCreatedAt() == null ? null : Instant.parse(post.getCreatedAt())))
+                        .toList(),
+                next);
     }
 
     private GetMentionsOptions optionsFor(Optional<PostId> newestKnown) {
@@ -96,7 +101,10 @@ public class XMentions implements MentionSource {
 
     private String startOfConnection() {
         Instant start = connections.connectedSince().orElseThrow(NotConnectedException::new);
-        return start.truncatedTo(ChronoUnit.SECONDS).toString();
+        Instant cutoff = clock.instant().minus(24, ChronoUnit.HOURS);
+        return (start.isBefore(cutoff) ? cutoff : start)
+                .truncatedTo(ChronoUnit.SECONDS)
+                .toString();
     }
 
     private void recordCost(Category category, BigDecimal price, int count) {

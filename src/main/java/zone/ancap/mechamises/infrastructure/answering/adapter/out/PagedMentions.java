@@ -1,0 +1,99 @@
+package zone.ancap.mechamises.infrastructure.answering.adapter.out;
+
+import com.x.xdk.XApiException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Optional;
+import org.jdbi.v3.core.Handle;
+import org.jdbi.v3.core.Jdbi;
+import zone.ancap.mechamises.application.answering.port.out.MentionSource;
+import zone.ancap.mechamises.application.answering.port.out.ReadingAllowance;
+import zone.ancap.mechamises.domain.answering.PostId;
+
+/** Each page and its checkpoint commit together. Only complete windows enter the work queue. */
+public record PagedMentions(XMentions x, Jdbi db, JdbiInbox inbox, ReadingAllowance budget, Clock clock)
+        implements MentionSource {
+    private static final String ACCOUNT = "(SELECT account_id FROM current_bot)";
+
+    private record Window(long id, Optional<PostId> since, String token, Instant end) {}
+
+    @Override
+    public boolean isConnected() {
+        return x.isConnected();
+    }
+
+    @Override
+    public void fetch() {
+        for (int i = 0; i < 5 && budget.mayRead(); i++) {
+            Window window = db.inTransaction(this::resume);
+            try {
+                var page = x.page(window.since(), window.token(), window.end(), 100);
+                db.useTransaction(h -> save(h, window, page));
+                if (page.next() == null) return;
+            } catch (RuntimeException failure) {
+                failed(window, failure);
+                throw failure;
+            }
+        }
+    }
+
+    private Window resume(Handle h) {
+        h.execute("INSERT OR IGNORE INTO polling_state (x_account_id,since_id) SELECT " + ACCOUNT
+                + ",(SELECT id FROM active_mention ORDER BY CAST(id AS INTEGER) DESC LIMIT 1)");
+        h.execute(
+                "INSERT INTO poll_run(x_account_id, started_at) SELECT x_account_id,? FROM polling_state WHERE x_account_id="
+                        + ACCOUNT + " AND poll_id IS NULL",
+                clock.millis());
+        h.execute(
+                "UPDATE polling_state SET poll_id=last_insert_rowid(),started_at=? WHERE x_account_id=" + ACCOUNT
+                        + " AND poll_id IS NULL",
+                clock.millis());
+        return h.createQuery("SELECT * FROM polling_state WHERE x_account_id=" + ACCOUNT)
+                .map((r, c) -> new Window(
+                        r.getLong("poll_id"),
+                        Optional.ofNullable(r.getString("since_id")).map(PostId::new),
+                        r.getString("next_token"),
+                        Instant.ofEpochMilli(r.getLong("started_at"))
+                                .truncatedTo(ChronoUnit.SECONDS)
+                                .minusSeconds(10)))
+                .one();
+    }
+
+    private void save(Handle h, Window window, XMentions.Page page) {
+        int added = 0;
+        for (var item : page.items()) {
+            Long created = item.createdAt() == null ? null : item.createdAt().toEpochMilli();
+            added += inbox.add(h, item.mention(), created, window.id());
+        }
+        boolean complete = page.next() == null;
+        h.execute(
+                "UPDATE poll_run SET pages=pages+1, fetched=fetched+?, inserted=inserted+?, error=NULL, finished_at=? WHERE id=?",
+                page.items().size(),
+                added,
+                complete ? clock.millis() : null,
+                window.id());
+        h.execute("""
+            UPDATE polling_state SET next_token=?,
+                high_watermark=(SELECT id FROM active_mention ORDER BY CAST(id AS INTEGER) DESC LIMIT 1)
+            WHERE poll_id=?
+            """, page.next(), window.id());
+        if (complete) {
+            h.execute(
+                    "UPDATE polling_state SET since_id=high_watermark,poll_id=NULL,started_at=NULL WHERE poll_id=?",
+                    window.id());
+        }
+    }
+
+    private void failed(Window window, RuntimeException failure) {
+        db.useTransaction(h -> {
+            h.execute(
+                    "UPDATE poll_run SET error=? WHERE id=?", failure.getClass().getSimpleName(), window.id());
+            if (window.token() != null
+                    && failure.getCause() instanceof XApiException api
+                    && api.getStatusCode() == 400) {
+                h.execute("UPDATE polling_state SET next_token=NULL WHERE poll_id=?", window.id());
+            }
+        });
+    }
+}

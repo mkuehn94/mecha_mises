@@ -96,8 +96,16 @@ public class AnsweringConfiguration {
     }
 
     @Bean
-    MentionSource mentionSource(XAccess x, XPrices prices, Connections connections, Expenses expenses) {
-        return new XMentions(x, prices, connections, expenses, CLOCK);
+    MentionSource mentionSource(
+            XAccess x,
+            XPrices prices,
+            Connections connections,
+            Expenses expenses,
+            Jdbi db,
+            JdbiInbox inbox,
+            LimitCheck limits) {
+        return new zone.ancap.mechamises.infrastructure.answering.adapter.out.PagedMentions(
+                new XMentions(x, prices, connections, expenses, CLOCK), db, inbox, limits, CLOCK);
     }
 
     @Bean

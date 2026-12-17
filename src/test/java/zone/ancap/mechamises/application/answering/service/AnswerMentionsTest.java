@@ -139,7 +139,7 @@ class AnswerMentionsTest {
                 true);
     }
 
-    private static class FakeX implements MentionSource {
+    private class FakeX implements MentionSource {
 
         private final List<Mention> posts = new ArrayList<>();
         private final List<Optional<PostId>> requests = new ArrayList<>();
@@ -151,9 +151,10 @@ class AnswerMentionsTest {
         }
 
         @Override
-        public List<Mention> newerThan(Optional<PostId> newestKnown) {
+        public void fetch() {
+            var newestKnown = inbox.newest();
             requests.add(newestKnown);
-            return newestKnown.isEmpty() ? posts : List.of();
+            if (newestKnown.isEmpty()) inbox.addAll(posts);
         }
     }
 

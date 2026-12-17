@@ -18,7 +18,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -88,7 +87,8 @@ class XMentionsTest {
                  "includes":{"posts":[{"id":"901","text":"quoted"},{"id":"900","text":"Steuern &amp; Raub"}]},
                  "meta":{"result_count":1,"newest_id":"1002"}}""";
 
-        assertThat(mentions.newerThan(Optional.of(new PostId("1001"))))
+        assertThat(mentions.page(Optional.of(new PostId("1001")), null, null, 100)
+                        .mentions())
                 .containsExactly(new Mention(
                         new PostId("1002"),
                         new AuthorId("42"),
@@ -111,11 +111,13 @@ class XMentionsTest {
                 {"data":[{"id":"1002","author_id":"42","lang":"fr","text":"short…","note_post":{"text":"the long text"},
                   "referenced_posts":[{"type":"replied_to","id":"deleted"}]}]}""";
 
-        assertThat(mentions.newerThan(Optional.empty())).singleElement().satisfies(mention -> {
-            assertThat(mention.text().value()).isEqualTo("the long text");
-            assertThat(mention.language()).isEqualTo(Language.ENGLISH);
-            assertThat(mention.parent()).isEmpty();
-        });
+        assertThat(mentions.page(Optional.empty(), null, null, 100).mentions())
+                .singleElement()
+                .satisfies(mention -> {
+                    assertThat(mention.text().value()).isEqualTo("the long text");
+                    assertThat(mention.language()).isEqualTo(Language.ENGLISH);
+                    assertThat(mention.parent()).isEmpty();
+                });
     }
 
     @Test
@@ -139,7 +141,7 @@ class XMentionsTest {
 
     @Test
     void startsWithMentionsFromAfterTheAccountWasConnected() {
-        assertThat(mentions.newerThan(Optional.empty())).isEmpty();
+        assertThat(mentions.page(Optional.empty(), null, null, 100).mentions()).isEmpty();
 
         assertThat(requests.getFirst())
                 .contains("start_time=2026-12-17T09:00:00Z")
@@ -152,33 +154,20 @@ class XMentionsTest {
                 {"data":[{"id":"1","author_id":"42","text":"a"},{"id":"2","author_id":"42","text":"b"}],
                  "includes":{"posts":[{"id":"900","text":"parent"}]}}""";
 
-        mentions.newerThan(Optional.empty());
+        mentions.page(Optional.empty(), null, null, 100).mentions();
 
         assertThat(expenses.spentSince(NOW, Provider.X)).isEqualByComparingTo("0.007");
     }
 
     @Test
-    void saysSoWhenThereAreMoreMentionsThanItReads(CapturedOutput output) {
-        String post = """
-                {"id":"1","author_id":"42","text":"a"}""";
-        body = "{\"data\":[" + String.join(",", Collections.nCopies(100, post))
-                + "],\"meta\":{\"next_token\":\"abc\"}}";
-
-        mentions.newerThan(Optional.empty());
-
-        assertThat(output).contains("WARN", "older ones are skipped");
-        assertThat(requests).hasSize(1);
-    }
-
-    /** X sends a token for the next page even if there is nothing on it. */
-    @Test
-    void staysQuietWhenAPageIsNotFull(CapturedOutput output) {
+    void followsEvenShortPagesWithAContinuationToken() {
         body = """
-                {"data":[{"id":"1","author_id":"42","text":"a"}],"meta":{"next_token":"abc"}}""";
-
-        mentions.newerThan(Optional.empty());
-
-        assertThat(output).doesNotContain("older ones are skipped");
+ {"data":[{"id":"11","author_id":"42","text":"a","created_at":"2026-12-17T09:14:00Z"}],"meta":{"next_token":"abc"}}""";
+        var first = mentions.page(Optional.empty(), null, NOW, 50);
+        assertThat(first.items().getFirst().createdAt()).isEqualTo(Instant.parse("2026-12-17T09:14:00Z"));
+        assertThat(first.next()).isEqualTo("abc");
+        mentions.page(Optional.empty(), first.next(), NOW, 50);
+        assertThat(requests.getLast()).contains("pagination_token=abc", "max_results=50", "end_time=");
     }
 
     @Test
@@ -201,15 +190,45 @@ class XMentionsTest {
         assertThat(mentions.isConnected()).isFalse();
     }
 
+    @Test
+    void resumesAfterAnOutageWithoutExposingAPartialWindow() {
+        var db = TestDatabase.create();
+        var clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        var inbox = new JdbiInbox(db, clock);
+        var allowance = new java.util.concurrent.atomic.AtomicInteger(1);
+        var source = new PagedMentions(mentions, db, inbox, () -> allowance.getAndDecrement() > 0, clock);
+        body = """
+        {"data":[{"id":"1003","author_id":"42","text":"c"}],"meta":{"next_token":"part2"}}""";
+        source.fetch();
+        assertThat(inbox.waiting()).isEmpty();
+        status = 503;
+        allowance.set(2);
+        assertThatThrownBy(source::fetch).isInstanceOf(ServiceUnavailableException.class);
+        status = 200;
+        body = """
+        {"data":[{"id":"1002","author_id":"42","text":"b"},{"id":"1001","author_id":"42","text":"a"}]}""";
+        var resumed = new PagedMentions(mentions, db, inbox, () -> true, clock);
+        resumed.fetch();
+        assertThat(requests.getLast()).contains("pagination_token=part2");
+        assertThat(inbox.waiting()).extracting(m -> m.id().value()).containsExactly("1001", "1002", "1003");
+        body = "{}";
+        resumed.fetch();
+        assertThat(requests.getLast()).contains("since_id=1003").doesNotContain("pagination_token");
+    }
+
     private boolean isAddressed(String reply, String visibleRange) {
         body = """
                 {"data":[{"id":"1","author_id":"42","text":"%s","display_text_range":%s,
                   "referenced_posts":[{"type":"replied_to","id":"900"}]}]}""".formatted(reply, visibleRange);
-        return mentions.newerThan(Optional.empty()).getFirst().addressesBot();
+        return mentions.page(Optional.empty(), null, null, 100)
+                .mentions()
+                .getFirst()
+                .addressesBot();
     }
 
     private void assertUnavailable() {
-        assertThatThrownBy(() -> mentions.newerThan(Optional.empty()))
+        assertThatThrownBy(
+                        () -> mentions.page(Optional.empty(), null, null, 100).mentions())
                 .isInstanceOf(ServiceUnavailableException.class)
                 .hasMessage("Unavailable: X");
     }

@@ -46,7 +46,7 @@ public class AnswerMentions {
             literature.checkAvailable();
             handleWaitingMentions();
             if (allowance.mayRead()) {
-                inbox.addAll(source.newerThan(inbox.newest()));
+                source.fetch();
                 handleWaitingMentions();
             }
         }

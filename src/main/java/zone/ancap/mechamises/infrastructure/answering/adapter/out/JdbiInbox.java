@@ -21,14 +21,14 @@ import zone.ancap.mechamises.domain.answering.PostText;
 public class JdbiInbox implements Inbox, FailedTries {
 
     private static final String ADD = """
-            INSERT INTO mention (x_account_id, id, author_id, text, language, parent_id, parent_text, addresses_bot, received_at)
-            VALUES ((SELECT account_id FROM current_bot), :id, :author, :text, :language, :parentId, :parentText, :addressesBot, :receivedAt)
+            INSERT INTO mention (x_account_id, id, author_id, text, language, parent_id, parent_text, addresses_bot, received_at, created_at, poll_id)
+            VALUES ((SELECT account_id FROM current_bot), :id, :author, :text, :language, :parentId, :parentText, :addressesBot, :receivedAt, :createdAt, :pollId)
             ON CONFLICT (x_account_id, id) DO NOTHING
             """;
 
     private static final String WAITING = """
             SELECT * FROM active_mention
-            WHERE id NOT IN (SELECT mention_id FROM active_draft)
+            WHERE (poll_id IS NULL OR poll_id IN (SELECT id FROM active_poll_run WHERE finished_at IS NOT NULL)) AND id NOT IN (SELECT mention_id FROM active_draft)
               AND id NOT IN (SELECT mention_id FROM active_ignored_mention)
             ORDER BY CAST(id AS INTEGER)
             """;
@@ -44,11 +44,11 @@ public class JdbiInbox implements Inbox, FailedTries {
     /** Adds all mentions or none, so that a crash halfway cannot make the bot overlook the rest. */
     @Override
     public void addAll(Collection<Mention> mentions) {
-        jdbi.useTransaction(handle -> mentions.forEach(mention -> add(handle, mention)));
+        jdbi.useTransaction(handle -> mentions.forEach(mention -> add(handle, mention, null, null)));
     }
 
-    private void add(Handle handle, Mention mention) {
-        handle.createUpdate(ADD)
+    int add(Handle handle, Mention mention, Long createdAt, Long pollId) {
+        return handle.createUpdate(ADD)
                 .bind("id", mention.id().value())
                 .bind("author", mention.author().value())
                 .bind("text", mention.text().value())
@@ -61,6 +61,8 @@ public class JdbiInbox implements Inbox, FailedTries {
                         mention.parent().map(parent -> parent.text().value()).orElse(null))
                 .bind("addressesBot", mention.addressesBot())
                 .bind("receivedAt", clock.millis())
+                .bind("createdAt", createdAt)
+                .bind("pollId", pollId)
                 .execute();
     }
 
