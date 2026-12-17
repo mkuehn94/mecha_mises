@@ -1,0 +1,14 @@
+[Unit]
+Description=Encrypted Mecha Mises SQLite snapshot
+RequiresMountsFor=/mnt/mecha-backup
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+EnvironmentFile=/etc/mecha-backup.conf
+ExecStartPre=/usr/bin/mountpoint -q /mnt/mecha-backup
+ExecStart=/usr/bin/flock -w 300 /opt/mecha_mises/deploy.lock /usr/local/sbin/mecha-backup save /opt/mecha_mises/data/mecha-mises.db /mnt/mecha-backup/mecha-%H-${INVOCATION_ID}.gpg ${BACKUP_FINGERPRINT}
+TimeoutStartSec=15min
+PrivateTmp=yes
+NoNewPrivileges=yes
