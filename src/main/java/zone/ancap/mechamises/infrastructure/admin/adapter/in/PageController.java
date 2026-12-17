@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.server.ResponseStatusException;
 import zone.ancap.mechamises.application.admin.port.in.Activity;
+import zone.ancap.mechamises.application.admin.port.in.Alerts;
 import zone.ancap.mechamises.application.admin.port.in.Statistics;
 import zone.ancap.mechamises.application.answering.port.in.Gauge;
 import zone.ancap.mechamises.application.answering.port.in.LimitReport;
@@ -42,6 +43,7 @@ class PageController {
     private final LimitReport limits;
     private final Expenses expenses;
     private final Activity activity;
+    private final Alerts alerts;
     private final Statistics statistics;
 
     PageController(
@@ -51,7 +53,9 @@ class PageController {
             LimitReport limits,
             Expenses expenses,
             Activity activity,
+            Alerts alerts,
             Statistics statistics) {
+        this.alerts = alerts;
         this.operations = operations;
         this.connections = connections;
         this.xProperties = xProperties;
@@ -70,7 +74,12 @@ class PageController {
     }
 
     public record Overview(
-            Activity.Snapshot activity, List<Activity.Entry> working, List<Gauge> limits, List<Row> costs, long now) {}
+            Activity.Snapshot activity,
+            List<Activity.Entry> working,
+            List<Gauge> limits,
+            List<Row> costs,
+            List<Alerts.Incident> alerts,
+            long now) {}
 
     @GetMapping("/api/v1/overview")
     @ResponseBody
@@ -80,6 +89,7 @@ class PageController {
                 activity.entries(new Activity.Filter("working", null, null, null, null, 0)),
                 limits.gauges(),
                 costsToday(),
+                alerts.active(),
                 Instant.now().toEpochMilli());
     }
 
@@ -105,12 +115,7 @@ class PageController {
         model.addAttribute("snapshot", overview.activity());
         model.addAttribute("working", overview.working());
         model.addAttribute("now", overview.now());
-        model.addAttribute(
-                "warnings",
-                overview.limits().stream()
-                        .filter(g -> g.used().compareTo(g.allowed()) >= 0)
-                        .map(Gauge::limit)
-                        .toList());
+        model.addAttribute("incidents", overview.alerts());
         model.addAttribute("policy", operations.current());
         model.addAttribute("username", principal.getName());
         model.addAttribute(
