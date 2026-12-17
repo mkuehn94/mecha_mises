@@ -48,6 +48,13 @@ jobs:
       - name: Run tests and architecture rules, build the jar
         run: mvn --batch-mode --no-transfer-progress clean verify
 
+      - name: Exercise the packaged UI with and without JavaScript
+        run: |
+          npm ci --prefix ci/browser --ignore-scripts --no-audit --no-fund
+          export CHROMIUM_BIN="$(command -v google-chrome)"
+          test -x "$CHROMIUM_BIN"
+          npm test --prefix ci/browser
+
       - name: Run domain and application mutation tests
         run: mvn --batch-mode --no-transfer-progress org.pitest:pitest-maven:mutationCoverage
 
@@ -59,6 +66,7 @@ jobs:
           path: |
             target/surefire-reports/
             target/site/jacoco/
+            target/browser/
             target/pmd.xml
             target/pit-reports/
           if-no-files-found: error

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keep local-only paths out of the index. Also usable in a fresh checkout.
 set -eu
-patterns=(.gitignore .mvn/ mvnw mvnw.cmd .idea/ .vscode/ '*.iml'
+patterns=(.gitignore .mvn/ mvnw mvnw.cmd .idea/ .vscode/ node_modules/ '*.iml'
           .classpath .project .settings/ .factorypath target/ .env '.env.*' '*.db' '*.db-shm' '*.db-wal')
 if [[ ${1:-} == --setup ]]; then
     file=$(git rev-parse --git-path info/exclude)

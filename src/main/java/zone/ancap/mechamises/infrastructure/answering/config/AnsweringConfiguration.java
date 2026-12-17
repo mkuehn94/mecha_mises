@@ -32,6 +32,7 @@ import zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiDrafts;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiIgnoredMentions;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiInbox;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiReplyPrompts;
+import zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiSteps;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.LimitCheck;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.ModelJobs;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.ModelSettings;
@@ -115,7 +116,13 @@ public class AnsweringConfiguration {
     }
 
     @Bean
+    JdbiSteps processingSteps(Jdbi db) {
+        return new JdbiSteps(db, CLOCK);
+    }
+
+    @Bean
     ReplyPublisher replyPublisher(
+            JdbiSteps steps,
             Operations ops,
             XAccess x,
             zone.ancap.mechamises.infrastructure.answering.adapter.out.Reservations prices,
@@ -123,7 +130,7 @@ public class AnsweringConfiguration {
             Jdbi db,
             LimitCheck limits) {
         return new zone.ancap.mechamises.infrastructure.answering.adapter.out.LiveDelivery(
-                new XReplies(x, prices, expenses, CLOCK, db, limits, ops), ops, db, CLOCK);
+                new XReplies(x, prices, expenses, CLOCK, db, limits, ops), ops, db, CLOCK, steps);
     }
 
     @Bean
@@ -138,7 +145,7 @@ public class AnsweringConfiguration {
 
     @Bean
     HandleMention handleMention(
-            Jdbi db,
+            JdbiSteps steps,
             LimitCheck limitCheck,
             ModelJobs modelJobs,
             Literature literature,
@@ -154,7 +161,7 @@ public class AnsweringConfiguration {
                 inbox,
                 settings,
                 CLOCK,
-                new zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiSteps(db, CLOCK));
+                steps);
     }
 
     @Bean

@@ -10,7 +10,9 @@ public final class AccountSession implements AutoCloseable {
 
     private AccountSession(Lock lock) {
         this.lock = lock;
-        lock.lock();
+        // A reader may already own the review monitor while another reader waits for it.
+        // Do not queue behind a waiting writer in that situation.
+        if (lock == CONNECTION.writeLock() || !lock.tryLock()) lock.lock();
     }
 
     public static AccountSession use() {

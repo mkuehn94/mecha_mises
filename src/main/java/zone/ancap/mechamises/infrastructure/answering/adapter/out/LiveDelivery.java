@@ -5,21 +5,36 @@ import java.time.Instant;
 import java.util.Optional;
 import org.jdbi.v3.core.Jdbi;
 import zone.ancap.mechamises.application.answering.port.in.Operations;
+import zone.ancap.mechamises.application.answering.port.out.ProcessingSteps;
 import zone.ancap.mechamises.application.answering.port.out.ReplyPublisher;
 import zone.ancap.mechamises.application.answering.service.*;
+import zone.ancap.mechamises.application.knowledge.service.QueryContext;
 import zone.ancap.mechamises.domain.answering.*;
 
 /** Checks the actual target again immediately before dispatch. */
-public record LiveDelivery(XReplies replies, Operations operations, Jdbi db, Clock clock) implements ReplyPublisher {
+public record LiveDelivery(XReplies replies, Operations operations, Jdbi db, Clock clock, ProcessingSteps steps)
+        implements ReplyPublisher {
     private static final ScopedValue<Long> AUTOMATIC = ScopedValue.newInstance();
 
     @Override
     public Optional<Reply> findReplyTo(PostId id, ReplyText text) {
-        return replies.findReplyTo(id, text);
+        return ScopedValue.where(QueryContext.MENTION, id.value())
+                .call(() -> steps.run("reconcile", () -> replies.findReplyTo(id, text)));
+    }
+
+    @Override
+    public Reply retry(PostId id, ReplyText text) {
+        // Every live dispatch already reconciles, including the first attempt.
+        return publish(id, text);
     }
 
     @Override
     public Reply publish(PostId id, ReplyText text) {
+        return ScopedValue.where(QueryContext.MENTION, id.value())
+                .call(() -> steps.run("publish", () -> dispatch(id, text)));
+    }
+
+    private Reply dispatch(PostId id, ReplyText text) {
         ensureEligible(id);
         var existing = replies.findReplyTo(id, text);
         if (existing.isPresent()) return existing.get();

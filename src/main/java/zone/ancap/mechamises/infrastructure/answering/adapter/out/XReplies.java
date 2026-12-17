@@ -26,7 +26,9 @@ import zone.ancap.mechamises.infrastructure.answering.config.XPrices;
 public class XReplies implements ReplyPublisher {
 
     private static final int TOO_MANY_REQUESTS = 429;
-    private static final int MOST_POSTS = 100;
+
+    private record Cursor(String token, int pageSize) {}
+
     private static final List<String> FIELDS = List.of("created_at", "referenced_posts");
 
     private final XAccess x;
@@ -82,15 +84,17 @@ public class XReplies implements ReplyPublisher {
     @Override
     public Optional<Reply> findReplyTo(PostId mention, ReplyText expected) {
         String account = x.account().id();
-        String token = db.withHandle(
-                h -> h.createQuery("SELECT next_token FROM reply_check WHERE x_account_id=? AND mention_id=?")
-                        .bind(0, account)
-                        .bind(1, mention.value())
-                        .mapTo(String.class)
-                        .findOne()
-                        .orElse(null));
+        var cursor = db.withHandle(h -> h.createQuery(
+                        "SELECT next_token,page_size FROM reply_check WHERE x_account_id=? AND mention_id=?")
+                .bind(0, account)
+                .bind(1, mention.value())
+                .map((row, ctx) -> new Cursor(row.getString(1), row.getInt(2)))
+                .findOne()
+                .orElseGet(
+                        () -> new Cursor(null, new JdbiReplyChecks(db).current().pageSize())));
+        String token = cursor.token();
         for (int page = 0; page < ops.current().checkPages() && !ops.current().stopped() && budget.mayRead(); page++) {
-            var result = readPage(account, mention, token);
+            var result = readPage(account, mention, token, cursor.pageSize());
             var match = matchingReply(result, mention, expected);
             token = result.getMeta() == null ? null : result.getMeta().getNextToken();
             if (match.isPresent() || token == null) {
@@ -98,8 +102,12 @@ public class XReplies implements ReplyPublisher {
                 return match;
             }
             String next = token;
-            db.useHandle(h ->
-                    h.execute("INSERT OR REPLACE INTO reply_check VALUES (?,?,?)", account, mention.value(), next));
+            db.useHandle(h -> h.execute(
+                    "INSERT OR REPLACE INTO reply_check VALUES (?,?,?,?)",
+                    account,
+                    mention.value(),
+                    next,
+                    cursor.pageSize()));
         }
         throw new ServiceUnavailableException("X (reply check incomplete)", null);
     }
@@ -109,14 +117,14 @@ public class XReplies implements ReplyPublisher {
                 h.execute("DELETE FROM reply_check WHERE x_account_id=? AND mention_id=?", account, mention.value()));
     }
 
-    private Schemas.GetUsersPostsResponse readPage(String account, PostId mention, String token) {
+    private Schemas.GetUsersPostsResponse readPage(String account, PostId mention, String token, int pageSize) {
         var options = new GetPostsOptions()
                 .sinceId(mention.value())
-                .maxResults(MOST_POSTS)
+                .maxResults(pageSize)
                 .postFields(FIELDS);
         if (token != null) options.paginationToken(token);
         try {
-            return reservations.x(p -> p.ownRead().multiply(BigDecimal.valueOf(MOST_POSTS)), p -> {
+            return reservations.x(p -> p.ownRead().multiply(BigDecimal.valueOf(pageSize)), p -> {
                 var page = x.request(client -> client.users().getPosts(account, options));
                 int count = page.getData() == null ? 0 : page.getData().size();
                 recordCost(Category.X_OWN_POSTS, p.ownRead().multiply(BigDecimal.valueOf(count)));
