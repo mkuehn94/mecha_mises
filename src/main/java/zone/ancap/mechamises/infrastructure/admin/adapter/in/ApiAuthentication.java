@@ -33,7 +33,8 @@ public final class ApiAuthentication extends OncePerRequestFilter {
         var authorities = key.permissions().stream()
                 .map(p -> new SimpleGrantedAuthority(p.name()))
                 .toList();
-        SecurityContextHolder.getContext()
-                .setAuthentication(UsernamePasswordAuthenticationToken.authenticated(key, null, authorities));
+        var auth = UsernamePasswordAuthenticationToken.authenticated(key.actorName(), null, authorities);
+        auth.setDetails(key);
+        SecurityContextHolder.getContext().setAuthentication(auth);
     }
 }
