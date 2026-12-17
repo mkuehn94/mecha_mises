@@ -107,6 +107,45 @@ record OpenApiSchema(JsonNode spec) {
         check("wiki page", ResolvableType.forClass(String.class), choices.get(3));
     }
 
+    void validate(String path, JsonNode value, JsonNode raw) {
+        var schema = resolve(raw);
+        if (value.isNull()) {
+            assertThat(raw.at("/anyOf/1/type").asString("").equals("null")
+                            || schema.at("/type/1").asString("").equals("null"))
+                    .as(path + " must allow null")
+                    .isTrue();
+            return;
+        }
+        var type = schema.path("type");
+        String expected = type.isArray() ? type.get(0).asString() : type.asString();
+        switch (expected) {
+            case "object" -> validateFields(path, value, schema);
+            case "array" -> {
+                assertThat(value.isArray()).as(path).isTrue();
+                value.forEach(item -> validate(path + "[]", item, schema.path("items")));
+            }
+            case "boolean" -> assertThat(value.isBoolean()).as(path).isTrue();
+            case "integer" -> assertThat(value.isIntegralNumber()).as(path).isTrue();
+            case "number" -> assertThat(value.isNumber()).as(path).isTrue();
+            case "string" -> assertThat(value.isString()).as(path).isTrue();
+            default -> throw new AssertionError(path + " unsupported schema " + schema);
+        }
+        if (schema.has("enum"))
+            assertThat(schema.path("enum").values()).as(path).contains(value);
+    }
+
+    private void validateFields(String path, JsonNode value, JsonNode schema) {
+        assertThat(value.isObject()).as(path).isTrue();
+        var fields = schema.path("properties");
+        if (!schema.has("additionalProperties"))
+            assertThat(value.propertyNames()).as(path).containsExactlyInAnyOrderElementsOf(fields.propertyNames());
+        for (var field : value.properties()) {
+            String key = field.getKey();
+            var child = fields.has(key) ? fields.path(key) : schema.path("additionalProperties");
+            validate(path + "." + key, field.getValue(), child);
+        }
+    }
+
     private JsonNode resolve(JsonNode node) {
         if (node.has("$ref")) return spec.at(node.path("$ref").asString().substring(1));
         if (node.path("anyOf").size() == 2) return resolve(node.at("/anyOf/0"));
