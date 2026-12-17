@@ -689,6 +689,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Conversation'}
+        '400': {$ref: '#/components/responses/Error400'}
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
   /chat/{id}:
