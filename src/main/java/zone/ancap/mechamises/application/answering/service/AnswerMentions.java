@@ -1,0 +1,55 @@
+package zone.ancap.mechamises.application.answering.service;
+
+import zone.ancap.mechamises.application.answering.port.out.Inbox;
+import zone.ancap.mechamises.application.answering.port.out.Literature;
+import zone.ancap.mechamises.application.answering.port.out.MentionSource;
+import zone.ancap.mechamises.application.answering.port.out.ReadingAllowance;
+
+/**
+ * Use case: one round of looking for new mentions and handling them.
+ *
+ * <p>The order keeps the bot from spending money during an outage. The wiki is checked first, which is free. Mentions
+ * left over from an earlier round come next. Only when they are done does the bot pay for reading new ones.
+ */
+public class AnswerMentions {
+
+    private final MentionSource source;
+    private final Inbox inbox;
+    private final ReadingAllowance allowance;
+    private final Literature literature;
+    private final HandleMention handleMention;
+
+    public AnswerMentions(
+            MentionSource source,
+            Inbox inbox,
+            ReadingAllowance allowance,
+            Literature literature,
+            HandleMention handleMention) {
+        this.source = source;
+        this.inbox = inbox;
+        this.allowance = allowance;
+        this.literature = literature;
+        this.handleMention = handleMention;
+    }
+
+    /**
+     * Runs one round.
+     *
+     * @throws ServiceUnavailableException if an outside service is down; the next round continues where this one stopped
+     */
+    public void run() {
+        if (!source.isConnected()) {
+            return;
+        }
+        literature.checkAvailable();
+        handleWaitingMentions();
+        if (allowance.mayRead()) {
+            inbox.addAll(source.newerThan(inbox.newest()));
+            handleWaitingMentions();
+        }
+    }
+
+    private void handleWaitingMentions() {
+        inbox.waiting().forEach(handleMention::handle);
+    }
+}
