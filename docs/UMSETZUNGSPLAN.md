@@ -1,8 +1,17 @@
 # Umsetzungsplan für parallele Arbeit
 
-[PLAN.md](PLAN.md) beschreibt das gewünschte Verhalten. Diese Datei regelt die Ausführung. Alle Arbeitspakete sind offen. Die IDs sind stabil. Der Koordinator verwaltet den Status außerhalb dieser Datei, etwa im jeweiligen Pull Request.
+[PLAN.md](PLAN.md) beschreibt das gewünschte Verhalten. Diese Datei regelt die Ausführung. Die IDs bleiben für Folgearbeiten stabil.
 
-**Sofort parallel starten:** A01, A02, A03, A04, A05 und A06. Bei drei freien Plätzen zuerst A01, A02 und A03. Nach jeder Integration die Spalte „Nach“ und die Voraussetzungen über der jeweiligen Tabelle prüfen. Eine Aufgabe kann beginnen, sobald alle dort genannten Ergebnisse im Basiscommit enthalten sind. Keine ganze Phase abwarten.
+## Stand und Abnahme
+
+- Die Grundlagen wurden auf separaten Branches zusammengeführt. Darauf folgten Funktionserweiterungen, UI, API und die gemeinsamen Szenarien. Der Entwurf A04 wurde direkt als FreeMarker-Oberfläche umgesetzt. Einen separaten HTML-Prototyp gibt es nicht.
+- Die Build-Prüfungen umfassen ArchUnit, Spotless, PMD, JaCoCo für isolierte Application-Tests, PIT und den Container-Build. Die Browserprüfungen in `ci/browser` verwenden den gepackten Server mit isolierter SQLite-Datenbank und prüfen auch das Loginmotiv bei 360 und 1440 Pixeln.
+- `HeadlessRoundTest` prüft unter anderem 250 Mentions, Wiederaufnahme nach Ausfall, A → B → A, Fristablauf, Automatik, Grenzfälle und den Abgleich auf Seite vier. `LegacyUpgradeTest` beginnt mit einem Datenbestand aus V7. Wiederherstellung und Ausfallmonitor haben lokale Tests unter `deploy/`.
+- `python3 docs/check_api.py` vergleicht die Controller-Pfade mit [OpenAPI](openapi.yaml). Einzelne HTTP-Tests ergänzen diesen Abgleich. Ein vollständiger Laufzeittest aller Schemas und jeder Kombination aus Benutzerrolle und Aktion steht noch aus.
+- Vor öffentlichem Betrieb bleiben die Einrichtung von MFA, externem Monitor, Telegram-Ziel, Sicherungsziel und Schlüsseln sowie die Probe im Zielsystem offen. Dazu die [Betriebsanleitung](operations/recovery.md) beachten. Externe Dienste werden in der lokalen Abnahme simuliert. Für Modellkosten muss der Betreiber die Reservierung an die eingesetzten Modelle anpassen.
+- Noch separat zu prüfen sind sämtliche WCAG-Kontraste, der Sprachwechsel aller Detailansichten und das Verhalten bei F5 während gleichzeitiger Bearbeitung. Die optionale Neugenerierung und ein Vergleich mehrerer KI-Entwürfe sind spätere Erweiterungen.
+
+Die folgenden Tabellen beschreiben den ursprünglichen Zuschnitt und die Abhängigkeiten.
 
 ## Kopiervorlage für einen Einzelauftrag
 

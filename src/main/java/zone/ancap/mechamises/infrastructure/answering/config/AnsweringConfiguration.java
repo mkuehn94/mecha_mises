@@ -63,10 +63,20 @@ public class AnsweringConfiguration {
 
     @Bean
     ModelSettings.Provider modelSettings(
-            ModelProperties properties, JdbiReplyPrompts replyPrompts, ModelSelection selection) {
-        return () -> properties
-                .toSettings(replyPrompts.current())
-                .using(selection.current().models());
+            zone.ancap.mechamises.application.inference.port.in.ModelPreferences preferences,
+            JdbiReplyPrompts replyPrompts,
+            ModelSelection selection) {
+        return () -> {
+            var instructions = preferences.current();
+            var models = selection.current().models();
+            return new ModelSettings(
+                    new ModelSettings.Job(models.classification(), instructions.classification()),
+                    new ModelSettings.Job(models.searchTerms(), instructions.searchTerms()),
+                    new ModelSettings.Job(
+                            models.reply(),
+                            zone.ancap.mechamises.infrastructure.answering.adapter.out.ReplyPrompt.joined(
+                                    replyPrompts.current())));
+        };
     }
 
     @Bean

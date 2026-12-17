@@ -1,6 +1,12 @@
 # Mecha Mises – Umsetzungsplan
 
-Stand: Planung. Die Anwendung bleibt zunächst unverändert.
+## Umsetzungsstand am 17. Dezember 2026
+
+Die Anwendung enthält die drei DDD-Schichten, eine kontogebundene SQLite-Verarbeitung, die Admin-Oberfläche und die [REST-API](API.md). Die folgenden Abschnitte halten die Anforderungen und Abnahmekriterien fest. Der [Umsetzungsplan](UMSETZUNGSPLAN.md) dokumentiert den Prüfstand und die noch offenen Punkte.
+
+Für eine erste Prüfung ohne X die Live-Abfrage pausieren und den Testchat verwenden. Echte Modellaufrufe können Geld kosten. Die Vollautomatik ist anfangs ausgeschaltet. Unklare Sendungen ausschließlich nachprüfen. Ein erneuter Versand erfordert eine bewusste Entscheidung.
+
+Die Anmeldeseite verwendet ein lokal ausgeliefertes, neu generiertes Motiv nach visuellen Vorbildern von [MoltRepublic](https://moltrepublic.ai/) und [MoltRepublic Wikis](https://wikis.moltrepublic.ai/). Der Browser lädt dafür keine Daten von diesen Seiten.
 
 ## Lokale Dateien aus Git heraushalten
 

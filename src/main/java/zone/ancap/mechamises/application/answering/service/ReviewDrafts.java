@@ -97,7 +97,7 @@ public class ReviewDrafts {
             }
             Draft approved = draft.approve(operator, clock.instant());
             drafts.save(approved);
-            drafts.save(approved.markPosted(publish(approved)));
+            publishFirstAttempt(draft, approved);
         }
     }
 
@@ -133,8 +133,15 @@ public class ReviewDrafts {
         }
     }
 
-    private Reply publish(Draft draft) {
-        return publisher.publish(draft.mention(), draft.text());
+    private void publishFirstAttempt(Draft pending, Draft approved) {
+        try {
+            var reply = publisher.publish(approved.mention(), approved.text());
+            drafts.save(approved.markPosted(reply));
+        } catch (PostingRefusedException refusal) {
+            // Only a definitive refusal of the first attempt is safe to edit again.
+            drafts.save(pending);
+            throw refusal;
+        }
     }
 
     private Draft get(DraftId id) {

@@ -189,8 +189,15 @@ class ReviewPagesTest {
         press("post")
                 .andExpect(flash().attribute("result", "refused"))
                 .andExpect(flash().attribute("detail", "This post was deleted."));
-        show("/drafts").andExpect(content().string(containsString("Try again")));
+        assertThat(drafts.find(draft.id()).orElseThrow().status()).isInstanceOf(Draft.Status.Pending.class);
+        show("/drafts").andExpect(content().string(containsString("Save draft")));
+    }
 
+    @Test
+    void warnsBeforeRetryingAnUncertainPost() throws Exception {
+        when(x.publish(any(), any())).thenThrow(new ServiceUnavailableException("X", null));
+        press("post").andExpect(flash().attribute("result", "unavailable"));
+        show("/drafts").andExpect(content().string(containsString("duplicate")));
         when(x.retry(MENTION, draft.text())).thenCallRealMethod();
         when(x.findReplyTo(MENTION, draft.text())).thenThrow(new ServiceUnavailableException("X", null));
         press("post").andExpect(flash().attribute("result", "unavailable"));

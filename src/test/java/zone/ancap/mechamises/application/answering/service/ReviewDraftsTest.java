@@ -135,8 +135,16 @@ class ReviewDraftsTest {
                 .hasMessage("X refused this reply")
                 .hasCause(cause);
 
-        assertStatus(new Approved(REVIEW));
+        assertStatus(new Draft.Status.Pending());
         assertThat(x.calls).containsExactly("publish 1001: Yes.");
+    }
+
+    @Test
+    void refusedRetryDoesNotEraseUncertaintyAboutTheFirstAttempt() {
+        drafts.save(draft(NOW).approve(OPERATOR, NOW));
+        x.problem = new PostingRefusedException("X refused retry", null);
+        assertThatThrownBy(() -> review.post(ID, OPERATOR)).isSameAs(x.problem);
+        assertStatus(new Approved(REVIEW));
     }
 
     @Test

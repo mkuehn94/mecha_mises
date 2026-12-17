@@ -42,8 +42,15 @@ public record PagedMentions(XMentions x, Jdbi db, JdbiInbox inbox, ReadingAllowa
     }
 
     private Window resume(Handle h, int pageSize, int hours) {
+        long cutoff = clock.instant().minus(hours, ChronoUnit.HOURS).toEpochMilli();
+        closeStaleWindow(h, cutoff);
         h.execute("INSERT OR IGNORE INTO polling_state (x_account_id,since_id) SELECT " + ACCOUNT
                 + ",(SELECT id FROM active_mention ORDER BY CAST(id AS INTEGER) DESC LIMIT 1)");
+        h.execute("""
+            UPDATE polling_state SET since_id=NULL WHERE x_account_id=(SELECT account_id FROM current_bot)
+            AND poll_id IS NULL AND since_id IN (
+                SELECT id FROM active_mention WHERE COALESCE(created_at, received_at)<=?)
+            """, cutoff);
         h.execute(
                 "INSERT INTO poll_run(x_account_id, started_at) SELECT x_account_id,? FROM polling_state WHERE x_account_id="
                         + ACCOUNT + " AND poll_id IS NULL",
@@ -65,6 +72,18 @@ public record PagedMentions(XMentions x, Jdbi db, JdbiInbox inbox, ReadingAllowa
                         r.getInt("page_size"),
                         r.getString("lower_bound")))
                 .one();
+    }
+
+    private void closeStaleWindow(Handle h, long cutoff) {
+        h.execute("""
+            UPDATE poll_run SET error='EXPIRED',finished_at=?
+            WHERE id IN (SELECT poll_id FROM polling_state
+                WHERE x_account_id=(SELECT account_id FROM current_bot) AND started_at<=?)
+            """, clock.millis(), cutoff);
+        h.execute("""
+            UPDATE polling_state SET poll_id=NULL,started_at=NULL,next_token=NULL,high_watermark=NULL
+            WHERE x_account_id=(SELECT account_id FROM current_bot) AND started_at<=?
+            """, cutoff);
     }
 
     private void save(Handle h, Window window, XMentions.Page page) {
