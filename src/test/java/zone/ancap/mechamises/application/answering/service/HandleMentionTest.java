@@ -3,16 +3,18 @@ package zone.ancap.mechamises.application.answering.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayOutputStream;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.logging.Formatter;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.logging.StreamHandler;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import zone.ancap.mechamises.domain.answering.AuthorId;
 import zone.ancap.mechamises.domain.answering.Draft;
 import zone.ancap.mechamises.domain.answering.IgnoreReason;
@@ -25,7 +27,6 @@ import zone.ancap.mechamises.domain.answering.PostText;
 import zone.ancap.mechamises.domain.answering.ReplyText;
 import zone.ancap.mechamises.domain.answering.Triage;
 
-@ExtendWith(OutputCaptureExtension.class)
 class HandleMentionTest {
 
     private static final Instant NOW = Instant.parse("2026-12-17T10:00:00Z");
@@ -176,17 +177,17 @@ class HandleMentionTest {
     }
 
     @Test
-    void asksOnceForABetterReplyAndRaisesTheAlarm(CapturedOutput output) {
+    void asksOnceForABetterReplyAndRaisesTheAlarm() {
         services.textsToWrite.addAll(List.of(REPLY_WITH_LINK, GOOD_REPLY));
 
-        handleMention.handle(question());
+        String output = handleAndCaptureLog(ReplyComposer.class);
 
         assertThat(services.problemsReported)
                 .containsExactly("A reply must not contain a link; name the source in words instead");
         assertThat(services.drafts)
                 .singleElement()
                 .satisfies(draft -> assertThat(draft.text()).isEqualTo(new ReplyText(GOOD_REPLY)));
-        assertThat(output).contains("ERROR", "CRITICAL", "must not contain a link", REPLY_WITH_LINK);
+        assertThat(output).contains("SEVERE", "CRITICAL", "must not contain a link", REPLY_WITH_LINK);
     }
 
     @Test
@@ -213,12 +214,31 @@ class HandleMentionTest {
     }
 
     @Test
-    void logsWhyAMentionWasIgnored(CapturedOutput output) {
+    void logsWhyAMentionWasIgnored() {
         services.sources = List.of();
 
-        handleMention.handle(question());
+        String output = handleAndCaptureLog(HandleMention.class);
 
         assertThat(output).contains("1001", "NO_SOURCE_FOUND", "taxation theft");
+    }
+
+    private String handleAndCaptureLog(Class<?> source) {
+        Logger logger = Logger.getLogger(source.getName());
+        var output = new ByteArrayOutputStream();
+        var handler = new StreamHandler(output, new Formatter() {
+            @Override
+            public String format(LogRecord record) {
+                return record.getLevel().getName() + " " + formatMessage(record);
+            }
+        });
+        logger.addHandler(handler);
+        try {
+            handleMention.handle(question());
+        } finally {
+            logger.removeHandler(handler);
+            handler.close();
+        }
+        return output.toString();
     }
 
     private void assertUnavailable() {
