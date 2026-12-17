@@ -1,3 +1,4 @@
+<#import "notices.ftlh" as notices>
 <#import "charts.ftlh" as c>
 <#import "/spring.ftl" as spring>
 <#import "layout.ftlh" as layout>
@@ -14,7 +15,7 @@
 
     <div data-live>
         <@a.refresh/>
-        <#list warnings as limit><p class="error"><@spring.message "limits.${limit}"/> · <@spring.message "queue.limit"/></p></#list>
+        <@notices.active incidents/>
         <@a.cards/>
         <section>
             <h2><@spring.message "queue.last"/></h2>

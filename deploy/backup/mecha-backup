@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""SQLite online backup and offline, stopped-by-default recovery."""
+import argparse
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import tempfile
+import time
+from contextlib import closing
+
+
+def verify(db):
+    if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+        raise ValueError("Database integrity check failed")
+    if db.execute("PRAGMA foreign_key_check").fetchone():
+        raise ValueError("Database references are inconsistent")
+
+
+def guarded_copy(database):
+    """Stop the recovered instance before a worker can observe the old state."""
+    with closing(sqlite3.connect(database.absolute().as_uri() + "?mode=rw", uri=True)) as db:
+        verify(db)
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='operations'").fetchone():
+                raise ValueError("No emergency stop in this schema. Keep the instance offline.")
+            db.execute("""
+                INSERT INTO operations(version, account, polling, stopped, automatic,
+                    interval_seconds, max_pause_seconds, page_size, pages_per_round, max_age_hours,
+                    check_pages, actor, changed_at)
+                SELECT (SELECT COALESCE(MAX(version),0)+1 FROM operations), bot.account_id, 0, 1, 0,
+                    COALESCE(p.interval_seconds,60),COALESCE(p.max_pause_seconds,3600),
+                    COALESCE(p.page_size,100),COALESCE(p.pages_per_round,5),
+                    COALESCE(p.max_age_hours,24),COALESCE(p.check_pages,5),'recovery',?
+                FROM current_bot bot LEFT JOIN operations p ON p.version=(
+                    SELECT max(version) FROM operations WHERE account=bot.account_id)
+                """, (int(time.time() * 1000),))
+            if db.execute("SELECT changes()").fetchone() != (1,):
+                raise ValueError("Could not pin a recovery stop")
+        if db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]:
+            raise ValueError("Recovery requires an offline database")
+        verify(db)
+
+
+def encrypt(database, destination, fingerprint):
+    if not re.fullmatch(r"[a-fA-F0-9]{40}|[a-fA-F0-9]{64}", fingerprint):
+        raise ValueError("Use the full recipient fingerprint")
+    # Keep temporary plaintext on the trusted source host, never in the off-site archive.
+    with tempfile.TemporaryDirectory() as work:
+        snapshot = Path(work) / "snapshot.db"
+        with closing(sqlite3.connect(database.absolute().as_uri() + "?mode=ro", uri=True)) as live:
+            with closing(sqlite3.connect(snapshot)) as copy:
+                live.backup(copy, pages=256)
+                verify(copy)
+        with tempfile.TemporaryDirectory(dir=destination.parent) as stage:
+            encrypted = Path(stage) / "archive"
+            subprocess.run(["gpg", "--batch", "--trust-model", "always",
+                            "--recipient", fingerprint, "--output", str(encrypted),
+                            "--encrypt", str(snapshot)], check=True)
+            os.link(encrypted, destination)
+
+
+def restore(archive, destination):
+    # Never overwrite existing data. The operator swaps the entire data directory offline.
+    if any(Path(str(destination) + suffix).exists() for suffix in ("", "-wal", "-shm", "-journal")):
+        raise ValueError("Restore into a fresh directory without SQLite sidecars")
+    with tempfile.TemporaryDirectory(dir=destination.parent) as work:
+        copy = Path(work) / "restored.db"
+        subprocess.run(["gpg", "--output", str(copy), "--decrypt", str(archive.absolute())], check=True)
+        guarded_copy(copy)
+        os.link(copy, destination)
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    save = commands.add_parser("save")
+    save.add_argument("database", type=Path)
+    save.add_argument("archive", type=Path)
+    save.add_argument("fingerprint")
+    recover = commands.add_parser("restore")
+    recover.add_argument("archive", type=Path)
+    recover.add_argument("database", type=Path)
+    stop = commands.add_parser("guard")
+    stop.add_argument("database", type=Path)
+    args = parser.parse_args()
+    if args.action == "save":
+        encrypt(args.database, args.archive, args.fingerprint)
+    elif args.action == "restore":
+        restore(args.archive, args.database)
+    else:
+        guarded_copy(args.database)
+
+
+if __name__ == "__main__":
+    main()

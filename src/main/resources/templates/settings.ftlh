@@ -2,6 +2,7 @@
 <#import "layout.ftlh" as layout>
 
 <@layout.page titleKey="settings.title">
+    <a href="<@spring.url '/settings/spending'/>"><@spring.message "spending.title"/></a>
     <#if saved??>
         <p role="status"><@spring.message "settings.saved"/></p>
     </#if>

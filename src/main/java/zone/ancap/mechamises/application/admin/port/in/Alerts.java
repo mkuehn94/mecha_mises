@@ -22,4 +22,6 @@ public interface Alerts {
     void reconcile(Map<String, String> observed);
 
     void delivered(long id);
+
+    java.util.Set<String> outages();
 }

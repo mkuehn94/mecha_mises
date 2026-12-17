@@ -30,7 +30,7 @@ public class XReplies implements ReplyPublisher {
     private static final List<String> FIELDS = List.of("created_at", "referenced_posts");
 
     private final XAccess x;
-    private final XPrices prices;
+    private final Reservations reservations;
     private final Expenses expenses;
     private final Clock clock;
     private final Jdbi db;
@@ -39,7 +39,7 @@ public class XReplies implements ReplyPublisher {
 
     public XReplies(
             XAccess x,
-            XPrices prices,
+            Reservations reservations,
             Expenses expenses,
             Clock clock,
             Jdbi db,
@@ -47,7 +47,7 @@ public class XReplies implements ReplyPublisher {
             Operations ops) {
         this.ops = ops;
         this.x = x;
-        this.prices = prices;
+        this.reservations = reservations;
         this.expenses = expenses;
         this.clock = clock;
         this.db = db;
@@ -57,6 +57,10 @@ public class XReplies implements ReplyPublisher {
     @Override
     public Reply publish(PostId mention, ReplyText text) {
         if (ops.current().stopped() || !budget.mayRead()) throw new PostingRefusedException("X budget exhausted", null);
+        return reservations.x(XPrices::reply, p -> send(mention, text, p));
+    }
+
+    private Reply send(PostId mention, ReplyText text, XPrices prices) {
         var post = new Schemas.CreatePostsRequest()
                 .text(text.value())
                 .reply(new Schemas.CreatePostsReply().inReplyToTweetId(mention.value()));
@@ -112,7 +116,12 @@ public class XReplies implements ReplyPublisher {
                 .postFields(FIELDS);
         if (token != null) options.paginationToken(token);
         try {
-            return x.request(client -> client.users().getPosts(account, options));
+            return reservations.x(p -> p.ownRead().multiply(BigDecimal.valueOf(MOST_POSTS)), p -> {
+                var page = x.request(client -> client.users().getPosts(account, options));
+                int count = page.getData() == null ? 0 : page.getData().size();
+                recordCost(Category.X_OWN_POSTS, p.ownRead().multiply(BigDecimal.valueOf(count)));
+                return page;
+            });
         } catch (ServiceUnavailableException ex) {
             if (ex.getCause() instanceof XApiException problem && problem.getStatusCode() == 400)
                 clear(account, mention);
@@ -122,7 +131,7 @@ public class XReplies implements ReplyPublisher {
 
     private Optional<Reply> matchingReply(Schemas.GetUsersPostsResponse response, PostId mention, ReplyText expected) {
         List<Schemas.Post> posts = response.getData() == null ? List.of() : response.getData();
-        recordCost(Category.X_OWN_POSTS, prices.ownRead().multiply(BigDecimal.valueOf(posts.size())));
+
         for (var post : posts) {
             if (!XPosts.isReplyTo(post, mention.value())) continue;
             if (!expected.value().equals(post.getText()))
@@ -147,10 +156,12 @@ public class XReplies implements ReplyPublisher {
 
     boolean originalExists(PostId mention) {
         if (!budget.mayRead() || ops.current().stopped()) throw new PostingRefusedException("Posting paused", null);
-        var response = x.request(c -> c.posts().getById(mention.value()));
-        recordCost(Category.X_PARENT_POSTS, prices.otherPost());
-        return response.getData() != null
-                && mention.value().equals(response.getData().getId());
+        return reservations.x(XPrices::otherPost, prices -> {
+            var response = x.request(c -> c.posts().getById(mention.value()));
+            recordCost(Category.X_PARENT_POSTS, prices.otherPost());
+            return response.getData() != null
+                    && mention.value().equals(response.getData().getId());
+        });
     }
 
     private void recordCost(Category category, BigDecimal usd) {
