@@ -44,6 +44,7 @@ a {
 
 label,
 input,
+textarea,
 button {
     display: block;
     font: inherit;
@@ -57,6 +58,18 @@ input {
     padding: 0.5rem;
 }
 
+textarea {
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem;
+    resize: vertical;
+}
+
+details {
+    margin-bottom: 1rem;
+}
+
 button {
     padding: 0.5rem 1rem;
     cursor: pointer;
@@ -64,6 +77,10 @@ button {
 
 button.primary {
     font-weight: bold;
+}
+
+textarea ~ button {
+    margin-top: 1rem;
 }
 
 article {

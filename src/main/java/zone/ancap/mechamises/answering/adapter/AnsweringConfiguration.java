@@ -43,9 +43,18 @@ class AnsweringConfiguration {
     }
 
     @Bean
-    ModelJobs modelJobs(LanguageModel model, ModelProperties properties) {
-        ModelSettings settings = properties.toSettings();
-        return new ModelJobs(model, () -> settings);
+    JdbiReplyPrompts replyPrompts(ModelProperties properties, Jdbi jdbi) {
+        return new JdbiReplyPrompts(properties.replyPrompts(), jdbi, CLOCK);
+    }
+
+    @Bean
+    ModelSettings.Provider modelSettings(ModelProperties properties, JdbiReplyPrompts replyPrompts) {
+        return () -> properties.toSettings(replyPrompts.current());
+    }
+
+    @Bean
+    ModelJobs modelJobs(LanguageModel model, ModelSettings.Provider settings) {
+        return new ModelJobs(model, settings);
     }
 
     @Bean

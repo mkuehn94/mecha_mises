@@ -15,7 +15,7 @@
     <strong>Mecha Mises</strong>
     <#if menu>
         <nav>
-            <#list ["home.title:/", "drafts.title:/drafts", "finished.title:/drafts/finished", "ignored.title:/ignored", "settings.title:/settings"] as entry>
+            <#list ["home.title:/", "drafts.title:/drafts", "finished.title:/drafts/finished", "ignored.title:/ignored", "persona.title:/persona", "settings.title:/settings"] as entry>
                 <#assign parts = entry?split(":")>
                 <a href="<@spring.url parts[1]/>"<#if parts[0] == titleKey> aria-current="page"</#if>><@spring.message parts[0]/></a>
             </#list>

@@ -56,7 +56,9 @@ mecha-mises:
       prompt: classpath:prompts/search-terms.md
     reply:
       model: gemma-4-31b-it
-      prompt: classpath:prompts/reply.md
+      # The operator can change both on the persona page.
+      persona: classpath:prompts/reply-persona.md
+      rules: classpath:prompts/reply-rules.md
   x:
     client-id: ${X_CLIENT_ID:}
     client-secret: ${X_CLIENT_SECRET:}
