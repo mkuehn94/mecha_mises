@@ -53,6 +53,17 @@ public class ReviewDrafts {
         }
     }
 
+    /** A lookup never sends a post. An absent match leaves the draft awaiting an explicit decision. */
+    public synchronized boolean reconcile(DraftId id) {
+        try (var session = AccountSession.use()) {
+            Draft draft = get(id);
+            if (!(draft.status() instanceof Status.Approved)) throw new ConcurrentModificationException();
+            var existing = publisher.findReplyTo(draft.mention(), draft.text());
+            existing.ifPresent(reply -> drafts.save(draft.markPosted(reply)));
+            return existing.isPresent();
+        }
+    }
+
     public synchronized void requestPublication(DraftId id, Operator by, int version, UUID requestId, boolean retry) {
         try (var session = AccountSession.use()) {
             expireOverdue();
