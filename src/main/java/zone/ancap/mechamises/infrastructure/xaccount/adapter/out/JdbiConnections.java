@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Optional;
 import org.jdbi.v3.core.Jdbi;
 import zone.ancap.mechamises.application.xaccount.port.out.Connections;
+import zone.ancap.mechamises.application.xaccount.service.AccountSession;
 import zone.ancap.mechamises.domain.xaccount.XAccount;
 import zone.ancap.mechamises.domain.xaccount.XTokens;
 
@@ -20,19 +21,21 @@ public class JdbiConnections implements Connections {
 
     @Override
     public void connect(XAccount account, XTokens tokens, Instant at) {
-        jdbi.useHandle(handle -> handle.createUpdate("""
+        try (var session = AccountSession.change()) {
+            jdbi.useHandle(handle -> handle.createUpdate("""
                         INSERT OR REPLACE INTO x_connection
                             (id, account_id, username, encrypted_access_token, encrypted_refresh_token, expires_at,
                              connected_at)
                         VALUES (1, :accountId, :username, :accessToken, :refreshToken, :expiresAt, :connectedAt)
                         """)
-                .bind("accountId", account.id())
-                .bind("username", account.username())
-                .bind("connectedAt", at.toEpochMilli())
-                .bind("accessToken", cipher.encrypt(tokens.accessToken()))
-                .bind("refreshToken", cipher.encrypt(tokens.refreshToken()))
-                .bind("expiresAt", tokens.expiresAt().toEpochMilli())
-                .execute());
+                    .bind("accountId", account.id())
+                    .bind("username", account.username())
+                    .bind("connectedAt", at.toEpochMilli())
+                    .bind("accessToken", cipher.encrypt(tokens.accessToken()))
+                    .bind("refreshToken", cipher.encrypt(tokens.refreshToken()))
+                    .bind("expiresAt", tokens.expiresAt().toEpochMilli())
+                    .execute());
+        }
     }
 
     @Override
@@ -51,7 +54,9 @@ public class JdbiConnections implements Connections {
 
     @Override
     public void disconnect() {
-        jdbi.useHandle(handle -> handle.execute("DELETE FROM x_connection"));
+        try (var session = AccountSession.change()) {
+            jdbi.useHandle(handle -> handle.execute("DELETE FROM x_connection"));
+        }
     }
 
     @Override

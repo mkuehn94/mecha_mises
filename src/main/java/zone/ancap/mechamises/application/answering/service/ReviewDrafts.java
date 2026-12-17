@@ -6,6 +6,7 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import zone.ancap.mechamises.application.answering.port.out.Drafts;
 import zone.ancap.mechamises.application.answering.port.out.ReplyPublisher;
+import zone.ancap.mechamises.application.xaccount.service.AccountSession;
 import zone.ancap.mechamises.domain.answering.Draft;
 import zone.ancap.mechamises.domain.answering.Draft.Status;
 import zone.ancap.mechamises.domain.answering.DraftId;
@@ -41,35 +42,42 @@ public class ReviewDrafts {
 
     /** Approves a draft and posts it. Does nothing if it is posted already. */
     public synchronized void post(DraftId id, Operator operator) {
-        expireOverdue();
-        Draft draft = get(id);
-        if (draft.status() instanceof Status.Posted) {
-            return;
+        try (var session = AccountSession.use()) {
+            expireOverdue();
+            Draft draft = get(id);
+            if (draft.status() instanceof Status.Posted) {
+                return;
+            }
+            if (draft.status() instanceof Status.Approved) {
+                Optional<Reply> earlierReply = publisher.findReplyTo(draft.mention());
+                drafts.save(draft.markPosted(earlierReply.orElseGet(() -> publish(draft))));
+                return;
+            }
+            Draft approved = draft.approve(operator, clock.instant());
+            drafts.save(approved);
+            drafts.save(approved.markPosted(publish(approved)));
         }
-        if (draft.status() instanceof Status.Approved) {
-            Optional<Reply> earlierReply = publisher.findReplyTo(draft.mention());
-            drafts.save(draft.markPosted(earlierReply.orElseGet(() -> publish(draft))));
-            return;
-        }
-        Draft approved = draft.approve(operator, clock.instant());
-        drafts.save(approved);
-        drafts.save(approved.markPosted(publish(approved)));
     }
 
     /** Denies a draft for good. If an earlier try to post it got through after all, records that instead. */
     public synchronized void deny(DraftId id, Operator operator) {
-        expireOverdue();
-        Draft draft = get(id);
-        Optional<Reply> earlierReply =
-                draft.status() instanceof Status.Approved ? publisher.findReplyTo(draft.mention()) : Optional.empty();
-        drafts.save(earlierReply.map(draft::markPosted).orElseGet(() -> draft.deny(operator, clock.instant())));
+        try (var session = AccountSession.use()) {
+            expireOverdue();
+            Draft draft = get(id);
+            Optional<Reply> earlierReply = draft.status() instanceof Status.Approved
+                    ? publisher.findReplyTo(draft.mention())
+                    : Optional.empty();
+            drafts.save(earlierReply.map(draft::markPosted).orElseGet(() -> draft.deny(operator, clock.instant())));
+        }
     }
 
     public synchronized void expireOverdue() {
-        for (Draft draft : drafts.open()) {
-            Draft checked = draft.expireIfOverdue(settings.current().reviewPeriod(), clock.instant());
-            if (!checked.equals(draft)) {
-                drafts.save(checked);
+        try (var session = AccountSession.use()) {
+            for (Draft draft : drafts.open()) {
+                Draft checked = draft.expireIfOverdue(settings.current().reviewPeriod(), clock.instant());
+                if (!checked.equals(draft)) {
+                    drafts.save(checked);
+                }
             }
         }
     }
