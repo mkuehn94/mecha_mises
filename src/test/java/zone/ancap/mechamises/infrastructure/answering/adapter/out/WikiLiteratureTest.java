@@ -50,8 +50,11 @@ class WikiLiteratureTest {
 
         assertThatCode(new WikiLiterature(Map.of(Language.GERMAN, working))::checkAvailable)
                 .doesNotThrowAnyException();
-        assertThatCode(new WikiLiterature(Map.of(Language.GERMAN, working, Language.ENGLISH, broken))::checkAvailable)
-                .doesNotThrowAnyException();
+        assertThat(new WikiLiterature(Map.of(Language.GERMAN, working, Language.ENGLISH, broken)).checkAvailable())
+                .containsExactly(Language.GERMAN);
+        assertThatThrownBy(
+                        new WikiLiterature(Map.of(Language.GERMAN, broken, Language.ENGLISH, broken))::checkAvailable)
+                .isInstanceOf(ServiceUnavailableException.class);
         assertThatThrownBy(new WikiLiterature(Map.of(Language.ENGLISH, broken))::checkAvailable)
                 .isInstanceOf(ServiceUnavailableException.class)
                 .hasMessage("Unavailable: wiki (ENGLISH)");

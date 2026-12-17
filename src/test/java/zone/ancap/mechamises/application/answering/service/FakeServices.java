@@ -80,15 +80,20 @@ class FakeServices
         return "taxation theft";
     }
 
+    java.util.EnumSet<Language> available = java.util.EnumSet.allOf(Language.class);
+    Language failsDuringSearch;
+
     @Override
-    public void checkAvailable() {
+    public java.util.EnumSet<Language> checkAvailable() {
         if (wikiIsDown) {
             throw new ServiceUnavailableException("wiki", null);
         }
+        return available.clone();
     }
 
     @Override
     public List<Source> find(String searchTerms, Language language) {
+        if (language == failsDuringSearch) throw new Literature.Outage(language, null);
         languageSearched = language;
         return sources;
     }

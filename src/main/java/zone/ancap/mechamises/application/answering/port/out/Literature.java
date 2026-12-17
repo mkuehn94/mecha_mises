@@ -1,5 +1,6 @@
 package zone.ancap.mechamises.application.answering.port.out;
 
+import java.util.EnumSet;
 import java.util.List;
 import zone.ancap.mechamises.application.answering.service.ServiceUnavailableException;
 import zone.ancap.mechamises.domain.answering.Language;
@@ -13,7 +14,13 @@ public interface Literature {
      *
      * @throws ServiceUnavailableException if they cannot
      */
-    void checkAvailable();
+    EnumSet<Language> checkAvailable();
+
+    final class Outage extends ServiceUnavailableException {
+        public Outage(Language language, Throwable cause) {
+            super("wiki (" + language + ")", cause);
+        }
+    }
 
     List<Source> find(String searchTerms, Language language);
 }

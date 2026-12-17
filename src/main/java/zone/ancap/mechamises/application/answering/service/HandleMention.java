@@ -1,16 +1,20 @@
 package zone.ancap.mechamises.application.answering.service;
 
 import java.time.Clock;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import zone.ancap.mechamises.application.answering.port.out.Drafts;
 import zone.ancap.mechamises.application.answering.port.out.FailedTries;
 import zone.ancap.mechamises.application.answering.port.out.IgnoredMentions;
+import zone.ancap.mechamises.application.answering.port.out.Literature;
 import zone.ancap.mechamises.application.answering.port.out.ProcessingSteps;
 import zone.ancap.mechamises.domain.answering.Draft;
 import zone.ancap.mechamises.domain.answering.DraftId;
 import zone.ancap.mechamises.domain.answering.IgnoreReason;
 import zone.ancap.mechamises.domain.answering.IgnoredMention;
+import zone.ancap.mechamises.domain.answering.Language;
 import zone.ancap.mechamises.domain.answering.Mention;
 import zone.ancap.mechamises.domain.answering.PostId;
 import zone.ancap.mechamises.domain.answering.ReplyText;
@@ -22,11 +26,7 @@ import zone.ancap.mechamises.domain.answering.Source;
  * <p>If something fails, the exception is passed on and the mention can be handled again later. After too many failed
  * tries it is ignored, so that it does not hold up the others.
  */
-public class HandleMention implements java.util.function.Consumer<Mention> {
-    @Override
-    public void accept(Mention mention) {
-        handle(mention);
-    }
+public class HandleMention implements BiConsumer<Mention, EnumSet<Language>> {
 
     private static final System.Logger log = System.getLogger(HandleMention.class.getName());
 
@@ -69,7 +69,16 @@ public class HandleMention implements java.util.function.Consumer<Mention> {
     }
 
     public void handle(Mention mention) {
+        accept(mention, EnumSet.allOf(Language.class));
+    }
+
+    @Override
+    public void accept(Mention mention, EnumSet<Language> available) {
         if (isAlreadyHandled(mention.id())) {
+            return;
+        }
+        if (!available.contains(mention.language())) {
+            deferWiki(mention);
             return;
         }
         AnsweringSettings current = settings.current();
@@ -82,10 +91,17 @@ public class HandleMention implements java.util.function.Consumer<Mention> {
                     else ignore(mention, rejection);
                 }
             }
+        } catch (Literature.Outage outage) {
+            available.remove(mention.language());
+            deferWiki(mention);
         } catch (RuntimeException e) {
             giveUpAfterTooManyTries(mention, current.mostTries(), e);
             throw e;
         }
+    }
+
+    private void deferWiki(Mention mention) {
+        failedTries.defer(mention.id(), "WIKI_UNAVAILABLE_" + mention.language());
     }
 
     private void giveUpAfterTooManyTries(Mention mention, int mostTries, RuntimeException problem) {

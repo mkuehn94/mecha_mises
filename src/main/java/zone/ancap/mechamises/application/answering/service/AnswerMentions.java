@@ -1,12 +1,16 @@
 package zone.ancap.mechamises.application.answering.service;
 
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import zone.ancap.mechamises.application.answering.port.out.Inbox;
 import zone.ancap.mechamises.application.answering.port.out.Literature;
 import zone.ancap.mechamises.application.answering.port.out.MentionSource;
 import zone.ancap.mechamises.application.answering.port.out.ReadingAllowance;
 import zone.ancap.mechamises.application.xaccount.service.AccountSession;
+import zone.ancap.mechamises.domain.answering.Language;
+import zone.ancap.mechamises.domain.answering.Mention;
 import zone.ancap.mechamises.domain.answering.PostId;
 
 /**
@@ -21,14 +25,14 @@ public class AnswerMentions {
     private final Inbox inbox;
     private final ReadingAllowance allowance;
     private final Literature literature;
-    private final java.util.function.Consumer<zone.ancap.mechamises.domain.answering.Mention> handleMention;
+    private final BiConsumer<Mention, EnumSet<Language>> handleMention;
 
     public AnswerMentions(
             MentionSource source,
             Inbox inbox,
             ReadingAllowance allowance,
             Literature literature,
-            java.util.function.Consumer<zone.ancap.mechamises.domain.answering.Mention> handleMention) {
+            BiConsumer<Mention, EnumSet<Language>> handleMention) {
         this.source = source;
         this.inbox = inbox;
         this.allowance = allowance;
@@ -46,19 +50,19 @@ public class AnswerMentions {
             if (!source.isConnected()) {
                 return;
             }
-            literature.checkAvailable();
+            var available = literature.checkAvailable();
             var attempted = new HashSet<PostId>();
-            handleWaitingMentions(attempted);
-            if (allowance.mayRead()) {
+            handleWaitingMentions(attempted, available);
+            if (!available.isEmpty() && allowance.mayRead()) {
                 source.fetch();
-                handleWaitingMentions(attempted);
+                handleWaitingMentions(attempted, available);
             }
         }
     }
 
-    private void handleWaitingMentions(Set<PostId> attempted) {
+    private void handleWaitingMentions(Set<PostId> attempted, EnumSet<Language> available) {
         for (var mention : inbox.waiting()) {
-            if (attempted.add(mention.id())) handleMention.accept(mention);
+            if (attempted.add(mention.id())) handleMention.accept(mention, available);
         }
     }
 }
