@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Isolated round trip, including uncheckpointed WAL and pre-stop schema rejection."""
+import os
+from pathlib import Path
+import sqlite3
+import subprocess
+import tempfile
+from contextlib import closing
+
+HERE = Path(__file__).resolve().parent
+MIGRATIONS = HERE.parents[1] / "src/main/resources/db/migration"
+
+
+def run(*args, success=True):
+    result = subprocess.run([HERE / "mecha-backup", *args], capture_output=True, text=True)
+    assert (result.returncode == 0) == success, result.stderr
+
+
+def trial(work):
+    db = work / "live.db"
+    encrypted = work / "snapshot.gpg"
+    restored = work / "restored.db"
+    os.environ["GNUPGHOME"] = str(work / "gnupg")
+    Path(os.environ["GNUPGHOME"]).mkdir(mode=0o700)
+    try:
+        subprocess.run(["gpg", "--batch", "--passphrase", "", "--quick-generate-key",
+                        "Recovery test <test@example.invalid>", "rsa2048", "encrypt", "1d"], check=True)
+        listing = subprocess.check_output(["gpg", "--with-colons", "--list-keys"], text=True)
+        fingerprint = next(line.split(":")[9] for line in listing.splitlines() if line.startswith("fpr:"))
+        with closing(sqlite3.connect(db)) as live:
+            live.execute("PRAGMA journal_mode=WAL")
+            live.execute("PRAGMA wal_autocheckpoint=0")
+            for version in range(1, 17):
+                live.executescript(next(MIGRATIONS.glob(f"V{version}__*.sql")).read_text())
+                if version == 7:
+                    run("guard", db, success=False)
+            live.execute("INSERT INTO account VALUES ('tester','synthetic')")
+            live.execute("INSERT INTO operations VALUES (1,'',1,0,0,90,600,10,5,12,10,'before',0)")
+            live.commit()
+            assert Path(str(db)+"-wal").stat().st_size > 0
+            run("save", db, encrypted, fingerprint)
+            run("save", db, encrypted, fingerprint, success=False)
+            assert live.execute("SELECT stopped FROM operations").fetchall() == [(0,)]
+        assert b"SQLite format" not in encrypted.read_bytes()
+        run("restore", encrypted, restored)
+        run("restore", encrypted, restored, success=False)
+        with closing(sqlite3.connect(restored)) as recovered:
+            assert recovered.execute("SELECT username FROM account").fetchall() == [("tester",)]
+            assert recovered.execute(
+                "SELECT version, polling, stopped, automatic, interval_seconds FROM operations ORDER BY version DESC LIMIT 1"
+            ).fetchone() == (2, 0, 1, 0, 90)
+        encrypted.write_bytes(encrypted.read_bytes()[:64])
+        run("restore", encrypted, work / "bad.db", success=False)
+        assert not (work / "bad.db").exists()
+    finally:
+        subprocess.run(["gpgconf", "--kill", "gpg-agent"], check=True)
+
+
+with tempfile.TemporaryDirectory() as temporary:
+    trial(Path(temporary))
+print("Encrypted SQLite snapshot and recovery guard passed")
