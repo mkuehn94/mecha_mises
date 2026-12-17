@@ -1,5 +1,5 @@
 # Runtime image for Mecha Mises.
-# The jar is built outside Docker, so build it first:  ./mvnw verify && docker build -t mecha-mises .
+# The jar is built outside Docker, so build it first:  mvn verify && docker build -t mecha-mises .
 
 # Stage 1: split the jar into layers, so that a code change does not rebuild the layer holding the dependencies.
 FROM eclipse-temurin:25-jre AS layers

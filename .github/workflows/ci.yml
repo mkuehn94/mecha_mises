@@ -31,10 +31,10 @@ jobs:
           cache: maven
 
       - name: Check formatting
-        run: ./mvnw --batch-mode --no-transfer-progress spotless:check
+        run: mvn --batch-mode --no-transfer-progress spotless:check
 
       - name: Run tests and architecture rules, build the jar
-        run: ./mvnw --batch-mode --no-transfer-progress verify
+        run: mvn --batch-mode --no-transfer-progress verify
 
       - name: Build the container image (not pushed)
         run: docker build --tag mecha-mises:ci .

@@ -12,18 +12,19 @@ drafts replies. An operator reviews each draft and posts or denies it.
 
 ## Requirements
 
-- Java 25. Newer versions run the tests, but the code formatter fails on Java 27, so `./mvnw verify` needs 25.
+- Java 25. Newer versions run the tests, but the code formatter fails on Java 27, so `mvn verify` needs 25.
+- Maven 3.9.9 or newer
 - Docker, to build and run the container image
 
 ## Commands
 
 | What                                   | Command                              |
 |----------------------------------------|--------------------------------------|
-| Run the tests                          | `./mvnw test`                        |
-| Format the code                        | `./mvnw spotless:apply`              |
-| Run every check and build the jar      | `./mvnw verify`                      |
-| Start the application                  | `./mvnw spring-boot:run`             |
-| Build the container image              | `./mvnw verify && docker build -t mecha-mises .` |
+| Run the tests                          | `mvn test`                        |
+| Format the code                        | `mvn spotless:apply`              |
+| Run every check and build the jar      | `mvn verify`                      |
+| Start the application                  | `mvn spring-boot:run`             |
+| Build the container image              | `mvn verify && docker build -t mecha-mises .` |
 
 Once started, the application reports its health at `http://localhost:8080/mecha_mises/actuator/health`.
 
@@ -48,11 +49,11 @@ which git ignores.
 
 ## Releasing
 
-Push a version tag, and GitHub runs all checks, publishes the image to `ghcr.io` and deploys it:
+Tag the verified master commit and push only that tag, and GitHub runs all checks, publishes the image to `ghcr.io` and deploys it:
 
 ```
 git tag v0.1.0
-git push origin main v0.1.0
+git push origin v0.1.0
 ```
 
 If the new version does not become healthy within a minute, the server returns to the old one with its old database.
