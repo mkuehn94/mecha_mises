@@ -33,6 +33,15 @@ jobs:
       - name: Reject tracked local files
         run: ci/check-local-files
 
+      - name: Exercise recovery and outage monitoring offline
+        run: |
+          if ! command -v gpg || ! command -v gpgconf; then
+            sudo apt-get update
+            sudo apt-get install -y gnupg
+          fi
+          deploy/backup/test-recovery
+          python3 -B -m unittest discover -s deploy/monitor
+
       - name: Set up Java 25
         uses: actions/setup-java@v6
         with:

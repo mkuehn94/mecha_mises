@@ -1,0 +1,138 @@
+package zone.ancap.mechamises.infrastructure.answering.adapter.in;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.jdbi.v3.core.Jdbi;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import zone.ancap.mechamises.application.admin.service.ManageKeys;
+import zone.ancap.mechamises.application.answering.port.out.Literature;
+import zone.ancap.mechamises.application.inference.port.out.LanguageModel;
+import zone.ancap.mechamises.application.knowledge.service.QueryContext;
+import zone.ancap.mechamises.domain.admin.ApiKey.Permission;
+import zone.ancap.mechamises.domain.answering.Language;
+import zone.ancap.mechamises.domain.answering.Source;
+import zone.ancap.mechamises.domain.inference.Completion;
+import zone.ancap.mechamises.infrastructure.answering.adapter.out.ChatHistory;
+import zone.ancap.mechamises.infrastructure.answering.adapter.out.XAccess;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class ChatControllerTest {
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    ChatHistory history;
+
+    @Autowired
+    ManageKeys keys;
+
+    @Autowired
+    Jdbi db;
+
+    @MockitoBean
+    XAccess x;
+
+    @MockitoBean
+    Literature wiki;
+
+    @MockitoBean
+    LanguageModel model;
+
+    private void simulate() {
+        when(model.complete(any()))
+                .thenReturn(
+                        new Completion("Inflation", 1, 1, BigDecimal.ZERO),
+                        new Completion("Generated answer", 1, 1, BigDecimal.ZERO));
+        when(wiki.find("Inflation", Language.GERMAN)).thenAnswer(invocation -> {
+            assertThat(QueryContext.TEST.get()).isTrue();
+            assertThat(QueryContext.MENTION.get()).startsWith("test-");
+            return List.of(new Source("German wiki", "Source text"));
+        });
+    }
+
+    @Test
+    void editAndAnswerWithoutAnyXCalls() throws Exception {
+        simulate();
+        mvc.perform(post("/chat").with(user("admin")).with(csrf())).andExpect(status().is3xxRedirection());
+        var chat = history.conversations("admin").getFirst();
+        String path = "/chat/" + chat.id();
+        mvc.perform(post(path + "/ask")
+                        .with(user("admin"))
+                        .with(csrf())
+                        .param("text", "Was ist Inflation?")
+                        .param("language", ""))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/chat").with(user("admin")).locale(Locale.GERMAN))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Generated answer")))
+                .andExpect(content().string(containsString("Source text")));
+        var pending = history.messages(chat).getFirst();
+        assertThat(pending.status()).isEqualTo("pending");
+        mvc.perform(post(path + "/" + pending.id() + "/decide")
+                        .with(user("admin"))
+                        .with(csrf())
+                        .param("deny", "false")
+                        .param("text", "Approved"))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(get("/chat").with(user("admin")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Approved")));
+        mvc.perform(get("/chat").param("id", chat.id()).with(user("second"))).andExpect(status().isNotFound());
+        assertThat(history.parent(chat, pending.id()).orElseThrow().text().value())
+                .isEqualTo("Approved");
+        verifyNoInteractions(x);
+    }
+
+    @Test
+    void automaticApiConversationUsesLocalStorageOnly() throws Exception {
+        simulate();
+        var key = keys.create(
+                ManageKeys.Actor.operator("tester"),
+                "Chat",
+                Set.of(Permission.READ, Permission.REVIEW),
+                Instant.now().plusSeconds(120));
+        String bearer = "Bearer " + key.secret();
+        mvc.perform(post("/api/v1/chat")
+                        .header("Authorization", bearer)
+                        .contentType("application/json")
+                        .content("{\"automatic\":true}"))
+                .andExpect(status().isOk());
+        String path = "/api/v1/chat/"
+                + history.conversations(key.key().actorName()).getFirst().id();
+        mvc.perform(post(path + "/ask")
+                        .header("Authorization", bearer)
+                        .contentType("application/json")
+                        .content("{\"text\":\"Was ist Inflation?\",\"language\":\"GERMAN\"}"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(path).header("Authorization", bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("answered"))
+                .andExpect(jsonPath("$[0].answer").value("Generated answer"));
+        verifyNoInteractions(x);
+        Integer live = db.withHandle(h ->
+                h.createQuery("SELECT count(*) FROM draft").mapTo(Integer.class).one());
+        assertThat(live).isZero();
+    }
+}

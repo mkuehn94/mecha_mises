@@ -11,6 +11,8 @@ HOME_DIR=/opt/mecha_mises
 PORT=8097
 HEALTH_URL=http://127.0.0.1:$PORT/mecha_mises/actuator/health
 APP_USER=10001
+RECOVERY=/usr/local/sbin/mecha-backup
+[[ -x "$RECOVERY" ]] || { echo "Install the recovery helper first" >&2; exit 1; }
 
 version=${1:-}
 if [[ ! $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -41,11 +43,22 @@ roll_back() {
     trap - ERR
     echo "$version did not work. Returning to the old version" >&2
     docker logs --tail 50 "$NAME" >&2 || true
-    docker rm --force "$NAME" > /dev/null 2>&1 || true
-    rm -rf "$HOME_DIR/data"
+    # Do not let either container restart unguarded, even after a host reboot.
+    if docker container inspect "$NAME" > /dev/null 2>&1; then
+        docker rm --force "$NAME" > /dev/null
+    fi
+    failed=$(mktemp -d "$HOME_DIR/failed.XXXXXXXX")
+    mv "$HOME_DIR/data" "$failed/data"
+    echo "Preserved failed database in $failed/data" >&2
     mv "$HOME_DIR/data.before" "$HOME_DIR/data"
     docker rename "$NAME-before" "$NAME"
+    if ! "$RECOVERY" guard "$HOME_DIR/data/mecha-mises.db"; then
+        echo "Cannot enforce a recovery stop. Previous container left offline." >&2
+        exit 1
+    fi
     docker start "$NAME" > /dev/null
+    docker update --restart unless-stopped "$NAME" > /dev/null
+    echo "Emergency stop active. Reconcile all replies before resuming." >&2
     exit 1
 }
 
@@ -54,6 +67,7 @@ docker network inspect "$NAME" > /dev/null 2>&1 || docker network create "$NAME"
 # The old container and a copy of its database stay until the new version has proven itself.
 docker rm --force "$NAME-before" > /dev/null 2>&1 || true
 rm -rf "$HOME_DIR/data.before"
+docker update --restart no "$NAME" > /dev/null
 docker stop "$NAME" > /dev/null
 cp --archive "$HOME_DIR/data" "$HOME_DIR/data.before"
 docker rename "$NAME" "$NAME-before"
@@ -62,7 +76,7 @@ trap roll_back ERR
 chown --recursive "$APP_USER:$APP_USER" "$HOME_DIR/data"
 # The container is locked in, whatever is inside the image: no root, no extra rights, a read-only system, its own
 # network, and a fixed share of the machine. Of the server's files, it sees only its data folder.
-docker run --detach --name "$NAME" --restart unless-stopped \
+docker run --detach --name "$NAME" --restart no \
     --user "$APP_USER:$APP_USER" --cap-drop ALL --security-opt no-new-privileges \
     --read-only --tmpfs /tmp:exec \
     --network "$NAME" --memory 1g --cpus 1 --pids-limit 300 \
@@ -71,6 +85,7 @@ docker run --detach --name "$NAME" --restart unless-stopped \
     --volume "$HOME_DIR/data:/data" \
     "$IMAGE:$version" > /dev/null
 is_healthy
+docker update --restart unless-stopped "$NAME" > /dev/null
 
 trap - ERR
 docker rm "$NAME-before" > /dev/null
