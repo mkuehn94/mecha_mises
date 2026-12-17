@@ -43,7 +43,10 @@ class ModelSelectionTest {
 
     @BeforeEach
     void clear() {
-        db.useHandle(handle -> handle.execute("DELETE FROM model_assignment"));
+        db.useHandle(handle -> {
+            handle.execute("DELETE FROM model_assignment");
+            handle.execute("DELETE FROM model_instructions");
+        });
         when(catalog.fetch()).thenReturn(List.of("a", "b", "c", "d"));
     }
 
@@ -89,5 +92,51 @@ class ModelSelectionTest {
                         .contentType("application/json")
                         .content(body))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void updatesPromptsAndRoutingByFormAndRest() throws Exception {
+        mvc.perform(post("/models/instructions")
+                        .with(user("admin"))
+                        .with(csrf())
+                        .param("version", "0")
+                        .param("classification", "Use IGNORE")
+                        .param("searchTerms", "Return terms")
+                        .param("blockedProviders", "one, two"))
+                .andExpect(redirectedUrl("/models?saved"));
+        assertThat(jobs.current().classification().instructions()).isEqualTo("Use IGNORE");
+        assertThat(jobs.current().searchTerms().instructions()).isEqualTo("Return terms");
+        mvc.perform(get("/models").with(user("admin"))).andExpect(content().string(containsString("one, two")));
+        var api = MockMvcBuilders.standaloneSetup(controller).build();
+        var url = "/api/v1/models/instructions";
+        api.perform(get(url))
+                .andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.blockedProviders[1]").value("two"));
+        var body = """
+            {"version":1,"classification":"New IGNORE","searchTerms":"Keywords","blockedProviders":[]}
+            """;
+        api.perform(post(url)
+                        .principal(() -> "key")
+                        .contentType("application/json")
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.blockedProviders").isEmpty());
+        assertThat(jobs.current().searchTerms().instructions()).isEqualTo("Keywords");
+        assertThat(jobs.current().classification().instructions()).isEqualTo("New IGNORE");
+        api.perform(post(url)
+                        .principal(() -> "key")
+                        .contentType("application/json")
+                        .content(body))
+                .andExpect(status().isConflict());
+        api.perform(post(url)
+                        .principal(() -> "key")
+                        .contentType("application/json")
+                        .content(body.replace("Keywords", " ")))
+                .andExpect(status().isBadRequest());
+        List<String> history =
+                db.withHandle(h -> h.createQuery("SELECT changed_by FROM model_instructions ORDER BY version")
+                        .mapTo(String.class)
+                        .list());
+        assertThat(history).containsExactly("admin", "key");
     }
 }
