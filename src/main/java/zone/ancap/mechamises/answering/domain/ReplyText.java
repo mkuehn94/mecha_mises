@@ -17,7 +17,7 @@ public record ReplyText(String value) {
 
     public ReplyText {
         if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("A reply needs text");
+            throw new EmptyReplyException();
         }
         if (LINK.matcher(value).find()) {
             throw new ReplyContainsLinkException();

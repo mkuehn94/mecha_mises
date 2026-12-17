@@ -3,9 +3,8 @@
 A bot that answers libertarian questions on X: factual, to the point, grounded in a wiki of libertarian
 literature, and posted only after a human has approved the reply.
 
-**Status:** early. The application starts, the architecture rules are in place, and the `answering` domain
-triages mentions and knows drafts and their approval lifecycle. The `policy` domain knows limits and budgets.
-Nothing connects them yet, and the application does not talk to X, the wiki or a language model yet.
+**Status:** early. The path from a mention to a draft awaiting review works, tested against fake services. The
+application does not talk to X, the wiki or a language model yet.
 
 ## Requirements
 

@@ -1,0 +1,82 @@
+package zone.ancap.mechamises.answering.application;
+
+import java.time.Clock;
+import java.util.Optional;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import zone.ancap.mechamises.answering.domain.Draft;
+import zone.ancap.mechamises.answering.domain.DraftId;
+import zone.ancap.mechamises.answering.domain.IgnoredMention;
+import zone.ancap.mechamises.answering.domain.Mention;
+import zone.ancap.mechamises.answering.domain.PostId;
+import zone.ancap.mechamises.answering.domain.Question;
+import zone.ancap.mechamises.answering.domain.ReplyText;
+
+/**
+ * Use case: a mention came in. It ends either as a draft awaiting review or as an ignored mention with a reason.
+ *
+ * <p>If an outside service fails, the exception is passed on and nothing is stored, so the mention can be handled
+ * again later.
+ */
+public class HandleMention {
+
+    private static final Logger log = LoggerFactory.getLogger(HandleMention.class);
+
+    private final MentionScreening screening;
+    private final ReplyComposer composer;
+    private final Drafts drafts;
+    private final IgnoredMentions ignoredMentions;
+    private final AnsweringSettings.Provider settings;
+    private final Clock clock;
+
+    public HandleMention(
+            MentionScreening screening,
+            ReplyComposer composer,
+            Drafts drafts,
+            IgnoredMentions ignoredMentions,
+            AnsweringSettings.Provider settings,
+            Clock clock) {
+        this.screening = screening;
+        this.composer = composer;
+        this.drafts = drafts;
+        this.ignoredMentions = ignoredMentions;
+        this.settings = settings;
+        this.clock = clock;
+    }
+
+    public void handle(Mention mention) {
+        if (isAlreadyHandled(mention.id())) {
+            return;
+        }
+        AnsweringSettings current = settings.current();
+        Optional<Rejection> rejection = screening.screen(mention, current);
+        if (rejection.isPresent()) {
+            ignore(mention, rejection.get());
+        } else {
+            answer(mention, current);
+        }
+    }
+
+    private boolean isAlreadyHandled(PostId mention) {
+        return drafts.existsFor(mention) || ignoredMentions.contains(mention);
+    }
+
+    private void answer(Mention mention, AnsweringSettings current) {
+        Question question = Question.from(mention, current.triage().mostCharacters());
+        switch (composer.compose(question, current.maxReplyLength())) {
+            case Composition.Written(ReplyText text) -> saveDraft(mention, text);
+            case Composition.Failed(Rejection rejection) -> ignore(mention, rejection);
+        }
+    }
+
+    private void saveDraft(Mention mention, ReplyText text) {
+        drafts.save(Draft.write(new DraftId(UUID.randomUUID()), mention.id(), text, clock.instant()));
+    }
+
+    private void ignore(Mention mention, Rejection rejection) {
+        log.info("Ignored mention {}: {} ({})", mention.id().value(), rejection.reason(), rejection.detail());
+        ignoredMentions.save(new IgnoredMention(
+                mention.id(), mention.author(), rejection.reason(), rejection.detail(), clock.instant()));
+    }
+}

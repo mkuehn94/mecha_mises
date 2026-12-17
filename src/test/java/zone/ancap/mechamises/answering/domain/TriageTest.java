@@ -45,6 +45,6 @@ class TriageTest {
     }
 
     private static Mention mention(String text, Optional<ParentPost> parent) {
-        return new Mention(new PostId("1001"), new AuthorId("42"), new PostText(text), parent);
+        return new Mention(new PostId("1001"), new AuthorId("42"), new PostText(text), Language.ENGLISH, parent);
     }
 }
