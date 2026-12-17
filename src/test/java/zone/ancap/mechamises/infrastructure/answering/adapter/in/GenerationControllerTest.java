@@ -209,4 +209,24 @@ class GenerationControllerTest {
         verify(model).complete(any());
         verifyNoInteractions(x);
     }
+
+    @Test
+    void unsuccessfulRetryRemainsIsolatedWithTheCorrectAttemptNumber() throws Exception {
+        fail();
+        when(wiki.find(any(), any())).thenThrow(new Literature.Outage(Language.GERMAN, null));
+        var request = post("/api/v1/mentions/1001/reprocess")
+                .header("Authorization", bearer)
+                .contentType("application/json")
+                .content("{\"account\":\"" + account + "\",\"attempts\":3}");
+        mvc.perform(request).andExpect(status().isServiceUnavailable());
+        mvc.perform(request).andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/failed").header("Authorization", bearer))
+                .andExpect(jsonPath("$[0].attempts").value(4));
+        db.useHandle(h -> assertThat(h.createQuery("SELECT DISTINCT attempt FROM active_processing_step")
+                        .mapTo(Integer.class)
+                        .list())
+                .containsExactly(4));
+        assertThat(drafts.open()).isEmpty();
+        verifyNoInteractions(x);
+    }
 }
