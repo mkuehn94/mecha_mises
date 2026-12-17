@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface Activity {
-    record Filter(String queue, String author, Long poll, Long from, Long until, int page) {}
+    record Filter(String queue, String author, Long poll, Long from, Long until, Integer page) {}
 
     record Poll(long id, long started, Long finished, int pages, int fetched, int inserted, String error) {}
 
