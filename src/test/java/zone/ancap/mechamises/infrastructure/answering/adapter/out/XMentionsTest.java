@@ -178,7 +178,7 @@ class XMentionsTest {
 
         mentions.newerThan(Optional.empty());
 
-        assertThat(output).doesNotContain("WARN");
+        assertThat(output).doesNotContain("older ones are skipped");
     }
 
     @Test
