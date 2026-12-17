@@ -1,0 +1,9 @@
+# Overrides for tests: a fresh database in memory, and a known login.
+spring:
+  datasource:
+    url: "jdbc:sqlite::memory:"
+
+mecha-mises:
+  admin:
+    username: tester
+    password: correct-horse-battery

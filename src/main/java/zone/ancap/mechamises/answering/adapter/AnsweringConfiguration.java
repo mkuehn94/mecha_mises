@@ -1,10 +1,13 @@
 package zone.ancap.mechamises.answering.adapter;
 
 import java.util.Map;
+import org.jdbi.v3.core.Jdbi;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import zone.ancap.mechamises.answering.application.Drafts;
+import zone.ancap.mechamises.answering.application.IgnoredMentions;
 import zone.ancap.mechamises.answering.application.Literature;
 import zone.ancap.mechamises.answering.domain.Language;
 import zone.ancap.mechamises.inference.application.LanguageModel;
@@ -26,5 +29,15 @@ class AnsweringConfiguration {
     ModelJobs modelJobs(LanguageModel model, ModelProperties properties) {
         ModelSettings settings = properties.toSettings();
         return new ModelJobs(model, () -> settings);
+    }
+
+    @Bean
+    Drafts drafts(Jdbi jdbi) {
+        return new JdbiDrafts(jdbi);
+    }
+
+    @Bean
+    IgnoredMentions ignoredMentions(Jdbi jdbi) {
+        return new JdbiIgnoredMentions(jdbi);
     }
 }

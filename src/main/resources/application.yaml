@@ -4,14 +4,35 @@ spring:
   config:
     # Local secrets for development. On the server they are real environment variables.
     import: "optional:file:.env[.properties]"
+  datasource:
+    url: "jdbc:sqlite:${MECHA_MISES_DATABASE:mecha-mises.db}?journal_mode=WAL"
+    hikari:
+      # SQLite allows one writer at a time, so a single connection avoids "database is locked" errors.
+      maximum-pool-size: 1
+  messages:
+    # A browser that asks for neither German nor English gets English, whatever the server's own language is.
+    fallback-to-system-locale: false
+  freemarker:
+    # Lets the templates read the token that protects forms against forged requests.
+    expose-request-attributes: true
 
 server:
   port: ${MECHA_MISES_PORT:8080}
   servlet:
     # The application is served under a path of a shared domain, for example ancap.zone/mecha_mises.
     context-path: ${MECHA_MISES_CONTEXT_PATH:/mecha_mises}
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+  # nginx handles HTTPS; this makes the application aware of it, so that cookies are marked as secure.
+  forward-headers-strategy: native
 
 mecha-mises:
+  # Creates the first account when there is none yet. Changing these values later has no effect.
+  admin:
+    username: ${ADMIN_USERNAME:admin}
+    password: ${ADMIN_PASSWORD:}
   wiki:
     german-url: https://liberty-wiki-de.moltrepublic.ai/mcp
     english-url: https://liberty-wiki-en.moltrepublic.ai/mcp

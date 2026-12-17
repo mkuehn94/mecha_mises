@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import zone.ancap.mechamises.answering.domain.AuthorId;
 import zone.ancap.mechamises.answering.domain.Draft;
+import zone.ancap.mechamises.answering.domain.DraftId;
 import zone.ancap.mechamises.answering.domain.IgnoredMention;
 import zone.ancap.mechamises.answering.domain.Language;
 import zone.ancap.mechamises.answering.domain.PostId;
@@ -79,6 +80,11 @@ class FakeServices
     @Override
     public void save(Draft draft) {
         drafts.add(draft);
+    }
+
+    @Override
+    public Optional<Draft> find(DraftId id) {
+        return drafts.stream().filter(draft -> draft.id().equals(id)).findFirst();
     }
 
     @Override

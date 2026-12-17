@@ -4,6 +4,8 @@ target/
 # Local secrets and local data: never committed
 .env
 *.db
+*.db-shm
+*.db-wal
 
 # Maven wrapper downloads
 .mvn/wrapper/maven-wrapper.jar
