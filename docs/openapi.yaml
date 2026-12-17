@@ -1155,10 +1155,8 @@ components:
         values:
           type: object
           additionalProperties:
-            anyOf:
-            - type: array
-              items: {type: number}
-            - {type: 'null'}
+            type: array
+            items: {type: [number, 'null'], description: Ohne Messwerte bleibt das Zeitintervall leer.}
     Dashboard:
       type: object
       properties:
