@@ -18,6 +18,11 @@ public interface ReplyPublisher {
      */
     Reply publish(PostId mention, ReplyText text);
 
+    /** Reconcile once before a manually requested retry. */
+    default Reply retry(PostId mention, ReplyText text) {
+        return findReplyTo(mention, text).orElseGet(() -> publish(mention, text));
+    }
+
     /**
      * Looks for a reply by the bot to the mention, in case an earlier try got through after all.
      *

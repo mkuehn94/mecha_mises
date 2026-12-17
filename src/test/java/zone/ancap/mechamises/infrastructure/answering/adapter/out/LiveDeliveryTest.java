@@ -16,7 +16,7 @@ class LiveDeliveryTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-17T15:00:00Z"), ZoneOffset.UTC);
     private final XReplies x = mock();
     private final JdbiOperations ops = new JdbiOperations(db, true, Duration.ofMinutes(1), Duration.ofHours(1));
-    private final LiveDelivery live = new LiveDelivery(x, ops, db, clock);
+    private final LiveDelivery live = new LiveDelivery(x, ops, db, clock, new JdbiSteps(db, clock));
     private final ReplyText text = new ReplyText("Test");
     private final PostId id = new PostId("100");
 
@@ -37,6 +37,21 @@ class LiveDeliveryTest {
         when(x.originalExists(id)).thenReturn(true);
         live.publish(id, text);
         verify(x).publish(id, text);
+        assertThat(trace()).isEqualTo("publish:done");
+    }
+
+    private String trace() {
+        return db.withHandle(h -> h.createQuery("SELECT name||':'||status FROM processing_step WHERE mention_id='100'")
+                .mapTo(String.class)
+                .one());
+    }
+
+    @Test
+    void checksOnlyOnceOnRetry() {
+        when(x.originalExists(id)).thenReturn(true);
+        live.retry(id, text);
+        verify(x).findReplyTo(id, text);
+        verify(x).publish(id, text);
     }
 
     @Test
@@ -44,6 +59,7 @@ class LiveDeliveryTest {
         db.useHandle(h -> h.execute("UPDATE mention SET created_at=created_at-1"));
         refuse();
         verifyNoInteractions(x);
+        assertThat(trace()).isEqualTo("publish:failed");
     }
 
     @Test
@@ -51,6 +67,7 @@ class LiveDeliveryTest {
         new JdbiInbox(db, clock).addAll(java.util.List.of(mention("101", "@mecha_mises STOP")));
         refuse();
         verifyNoInteractions(x);
+        assertThat(trace()).isEqualTo("publish:failed");
     }
 
     @Test
@@ -67,6 +84,7 @@ class LiveDeliveryTest {
     void manualModeTakesEffectImmediately() {
         LiveDelivery.automatically(0, this::refuse);
         verifyNoInteractions(x);
+        assertThat(trace()).isEqualTo("publish:failed");
     }
 
     private void refuse() {

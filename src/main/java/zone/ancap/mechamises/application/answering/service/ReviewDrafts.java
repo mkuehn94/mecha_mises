@@ -92,8 +92,7 @@ public class ReviewDrafts {
                 return;
             }
             if (draft.status() instanceof Status.Approved) {
-                Optional<Reply> earlierReply = publisher.findReplyTo(draft.mention(), draft.text());
-                drafts.save(draft.markPosted(earlierReply.orElseGet(() -> publish(draft))));
+                drafts.save(draft.markPosted(publisher.retry(draft.mention(), draft.text())));
                 return;
             }
             Draft approved = draft.approve(operator, clock.instant());
@@ -120,6 +119,12 @@ public class ReviewDrafts {
     }
 
     public synchronized void expireOverdue() {
+        try (var session = AccountSession.use()) {
+            expirePending();
+        }
+    }
+
+    private void expirePending() {
         for (Draft draft : drafts.open()) {
             Draft checked = draft.expireIfOverdue(settings.current().reviewPeriod(), clock.instant());
             if (!checked.equals(draft)) {
