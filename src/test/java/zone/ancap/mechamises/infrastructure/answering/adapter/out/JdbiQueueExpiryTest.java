@@ -15,7 +15,7 @@ class JdbiQueueExpiryTest {
         var expiry = new JdbiQueueExpiry(db, ops, clock);
         db.useHandle(h -> {
             h.execute("INSERT INTO x_connection VALUES (1,'71','u','a','b',1,1)");
-            for (int id = 1; id <= 4; id++) {
+            for (int id = 1; id <= 5; id++) {
                 h.execute(
                         "INSERT INTO mention (x_account_id,id,author_id,text,language,addresses_bot,received_at,created_at) VALUES ('71',?,'42','Hi','ENGLISH',1,500,?)",
                         id,
@@ -31,6 +31,10 @@ class JdbiQueueExpiryTest {
         expiry.run();
         expiry.run();
         db.useHandle(h -> {
+            assertThat(h.createQuery("SELECT mention_id FROM active_ignored_mention WHERE reason='EXPIRED'")
+                            .mapTo(String.class)
+                            .list())
+                    .containsExactly("5");
             assertThat(h.createQuery("SELECT status FROM draft ORDER BY id")
                             .mapTo(String.class)
                             .list())
