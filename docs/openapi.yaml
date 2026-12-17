@@ -474,6 +474,46 @@ paths:
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '409': {$ref: '#/components/responses/Error409'}
+  /models/provider:
+    get:
+      operationId: readProvider
+      summary: Aktive LLM-Verbindung ohne Zugangsdaten
+      x-permission: READ
+      responses:
+        '200':
+          description: Verbindung
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderView'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    put:
+      operationId: updateProvider
+      summary: LLM-Verbindung für Modellliste und Inferenz aktualisieren
+      x-permission: CONFIGURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, baseUrl, timeoutSeconds, clearKey]
+              properties:
+                version: {type: integer, format: int64}
+                baseUrl: {type: string, format: uri}
+                timeoutSeconds: {type: integer, minimum: 1, maximum: 300}
+                apiKey: {type: string, writeOnly: true}
+                clearKey: {type: boolean}
+      responses:
+        '200':
+          description: Aktualisierte Verbindung
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProviderView'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
   /models:
     get:
       operationId: models
@@ -1014,6 +1054,14 @@ components:
           anyOf:
           - {type: string}
           - {type: 'null'}
+    ProviderView:
+      type: object
+      properties:
+        version: {type: integer, format: int64}
+        baseUrl: {type: string, format: uri}
+        timeoutSeconds: {type: integer}
+        configured: {type: boolean}
+        canStoreKey: {type: boolean}
     ModelInstructions:
       type: object
       required: [version, classification, searchTerms, blockedProviders]

@@ -7,7 +7,11 @@ One instance manages a single active X account and stores its state in SQLite.
 
 1. Set the initial admin credentials and service configuration below. Run `mvn spring-boot:run`
    and open the [admin UI](http://localhost:8080/mecha_mises/login).
-2. Configure **Models**, **Wikis** and spending limits. Use **Test chat** before connecting X.
+2. Under **AI & knowledge → LLM provider**, configure the OpenAI-compatible HTTPS base URL
+   (Surplus Intelligence defaults to `https://api.surplusintelligence.ai/v1`), key and timeout.
+   Set `TOKEN_ENCRYPTION_KEY` (at least 32 characters) on the server to store provider keys.
+   Changing the URL requires entering a new key or clearing the old one.
+   Configure **Model assignments**, **MCP wikis** and spending limits. Use **Test chat** before connecting X.
    It uses the configured models and knowledge sources and may incur costs. It never calls X.
 3. Connect X and choose the mode under **Operation**. In semi-automatic mode you can edit,
    publish or reject drafts. Full automation can publish publicly without manual review.
