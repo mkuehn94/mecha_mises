@@ -10,7 +10,10 @@ import java.util.UUID;
 import org.jdbi.v3.core.Handle;
 import org.jdbi.v3.core.Jdbi;
 import org.springframework.stereotype.Repository;
+import zone.ancap.mechamises.application.answering.service.SimulateMention;
 import zone.ancap.mechamises.application.answering.service.SimulateMention.Result;
+import zone.ancap.mechamises.domain.answering.IgnoreReason;
+import zone.ancap.mechamises.domain.answering.Language;
 import zone.ancap.mechamises.domain.answering.Mention;
 import zone.ancap.mechamises.domain.answering.ParentPost;
 import zone.ancap.mechamises.domain.answering.PostId;
@@ -98,6 +101,31 @@ public class ChatHistory {
                 .execute());
     }
 
+    record Flagged(Mention mention, IgnoreReason reason, String detail) {}
+
+    Flagged claim(Conversation chat, String id) {
+        return db.inTransaction(h -> {
+            int claimed = h.execute(
+                    "UPDATE test_message SET status='running' WHERE chat_id=? AND id=? AND status='review'",
+                    chat.id,
+                    id);
+            if (claimed != 1) throw new ConcurrentModificationException();
+            return h.createQuery("SELECT question,language,parent_id,reason FROM test_message WHERE id=?")
+                    .bind(0, id)
+                    .map((row, ctx) -> {
+                        String[] parts = row.getString("reason").split(" · ", 3);
+                        var mention = SimulateMention.mention(
+                                id,
+                                chat.id,
+                                row.getString("question"),
+                                Optional.of(Language.valueOf(row.getString("language"))),
+                                parent(chat, row.getString("parent_id")));
+                        return new Flagged(mention, IgnoreReason.valueOf(parts[0]), parts[1]);
+                    })
+                    .one();
+        });
+    }
+
     public void finish(String id, Result result) {
         db.useTransaction(h -> {
             h.execute(
@@ -106,6 +134,7 @@ public class ChatHistory {
                     result.text(),
                     result.reason(),
                     id);
+            h.execute("DELETE FROM test_source WHERE message_id=?", id);
             for (Source source : result.sources()) {
                 h.execute(
                         "INSERT INTO test_source(message_id,title,passage) VALUES(?,?,?)",

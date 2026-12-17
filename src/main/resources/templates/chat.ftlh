@@ -28,6 +28,12 @@
                 <#if msg.status()=="answered">
                     <p class="reply"><strong>@mecha_mises</strong> ${msg.answer()}</p>
                 <#elseif msg.status()=="pending" || msg.status()=="review">
+                    <#if msg.status()=="review">
+                        <form method="post" action="<@spring.url '/chat/'+chat.id()+'/'+msg.id()+'/review'/>">
+                            <@layout.csrf/>
+                            <button type="submit">${de?then("Vom Prüfmodell bewerten lassen", "Ask the review model")}</button>
+                        </form>
+                    </#if>
                     <form method="post" action="<@spring.url '/chat/'+chat.id()+'/'+msg.id()+'/decide'/>">
                         <@layout.csrf/>
                         <label>${de?then("Antwort prüfen", "Review reply")}

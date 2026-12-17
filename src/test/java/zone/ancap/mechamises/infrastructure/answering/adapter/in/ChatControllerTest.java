@@ -27,12 +27,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import zone.ancap.mechamises.application.admin.service.ManageKeys;
 import zone.ancap.mechamises.application.answering.port.out.Literature;
+import zone.ancap.mechamises.application.inference.port.in.ModelSelection;
 import zone.ancap.mechamises.application.inference.port.out.LanguageModel;
 import zone.ancap.mechamises.application.knowledge.service.QueryContext;
 import zone.ancap.mechamises.domain.admin.ApiKey.Permission;
 import zone.ancap.mechamises.domain.answering.Language;
 import zone.ancap.mechamises.domain.answering.Source;
 import zone.ancap.mechamises.domain.inference.Completion;
+import zone.ancap.mechamises.domain.inference.ModelRequest;
+import zone.ancap.mechamises.domain.inference.Purpose;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.ChatHistory;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.XAccess;
 
@@ -134,5 +137,72 @@ class ChatControllerTest {
         Integer live = db.withHandle(h ->
                 h.createQuery("SELECT count(*) FROM draft").mapTo(Integer.class).one());
         assertThat(live).isZero();
+    }
+
+    @Autowired
+    ModelSelection selection;
+
+    @Test
+    void reviewUsesConfiguredModelInsideTestConversationOnly() throws Exception {
+        var key = keys.create(
+                ManageKeys.Actor.operator("tester"),
+                "Review",
+                Set.of(Permission.READ, Permission.REVIEW),
+                Instant.now().plusSeconds(120));
+        var bearer = "Bearer " + key.secret();
+        var owner = key.key().actorName();
+        var chat = history.require(owner, history.create(owner, true));
+        var path = "/api/v1/chat/" + chat.id();
+        when(model.complete(any())).thenAnswer(inv -> {
+            ModelRequest request = inv.getArgument(0);
+            if (request.purpose() != Purpose.REVIEW) return new Completion("Inflation", 1, 1, BigDecimal.ZERO);
+            assertThat(QueryContext.TEST.get()).isTrue();
+            assertThat(QueryContext.MENTION.get()).startsWith("test-");
+            assertThat(request.model()).isEqualTo(selection.current().models().review());
+            assertThat(request.input()).contains("German wiki");
+            return new Completion("RESOLVED\nReviewed answer\nEvidence from German wiki", 1, 1, BigDecimal.ONE);
+        });
+        when(wiki.find("@mecha_mises Was ist Inflation?", Language.GERMAN))
+                .thenReturn(List.of(new Source("German wiki", "Reviewed source")));
+        mvc.perform(post(path + "/ask")
+                        .header("Authorization", bearer)
+                        .contentType("application/json")
+                        .content("{\"text\":\"Was ist Inflation?\",\"language\":\"GERMAN\"}"))
+                .andExpect(status().isNoContent());
+        var item = history.messages(chat).getFirst();
+        assertThat(item.status()).isEqualTo("review");
+        var review = path + "/" + item.id() + "/review";
+        mvc.perform(post(review).header("Authorization", bearer)).andExpect(status().isNoContent());
+        mvc.perform(get(path).header("Authorization", bearer))
+                .andExpect(jsonPath("$[0].status").value("pending"))
+                .andExpect(jsonPath("$[0].answer").value("Reviewed answer"))
+                .andExpect(jsonPath("$[0].sources[0].title").value("German wiki"));
+        assertThat(history.messages(chat).getFirst().steps())
+                .anyMatch(step -> step.name().equals("case_review"));
+        mvc.perform(post(review).header("Authorization", bearer)).andExpect(status().isConflict());
+        verifyNoInteractions(x);
+        db.useHandle(h -> assertThat(h.createQuery(
+                                "SELECT (SELECT count(*) FROM draft)+(SELECT count(*) FROM case_event)+(SELECT count(*) FROM processing_step)")
+                        .mapTo(Integer.class)
+                        .one())
+                .isZero());
+    }
+
+    @Test
+    void unavailableEvidenceKeepsChatOpenForOperator() throws Exception {
+        var chat = history.require("human", history.create("human", false));
+        var path = "/chat/" + chat.id();
+        when(model.complete(any())).thenReturn(new Completion("Empty search", 1, 1, BigDecimal.ZERO));
+        mvc.perform(post(path + "/ask").with(user("human")).with(csrf()).param("text", "Was ist Inflation?"))
+                .andExpect(status().is3xxRedirection());
+        String action = path + "/" + history.messages(chat).getFirst().id() + "/review";
+        mvc.perform(get("/chat").with(user("human")).locale(Locale.GERMAN))
+                .andExpect(content().string(containsString("Prüfmodell")));
+        mvc.perform(post(action).with(user("other")).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post(action).with(user("human")).with(csrf())).andExpect(status().is3xxRedirection());
+        var deferred = history.messages(chat).getFirst();
+        assertThat(deferred.status()).isEqualTo("review");
+        assertThat(deferred.reason()).contains("DEFER");
+        verifyNoInteractions(x);
     }
 }

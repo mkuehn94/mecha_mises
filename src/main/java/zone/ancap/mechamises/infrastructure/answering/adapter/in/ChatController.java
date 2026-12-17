@@ -25,6 +25,7 @@ import zone.ancap.mechamises.domain.answering.Language;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.ChatHistory;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.ChatHistory.Conversation;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.ChatHistory.Message;
+import zone.ancap.mechamises.infrastructure.answering.adapter.out.ChatReview;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.ChatSteps;
 
 @Controller
@@ -34,7 +35,10 @@ class ChatController {
     private final Jdbi db;
     private final Operations operations;
 
-    ChatController(ChatHistory history, SimulateMention bot, Jdbi db, Operations operations) {
+    private final ChatReview reviews;
+
+    ChatController(ChatHistory history, SimulateMention bot, Jdbi db, Operations operations, ChatReview reviews) {
+        this.reviews = reviews;
         this.history = history;
         this.bot = bot;
         this.db = db;
@@ -111,6 +115,19 @@ class ChatController {
             throw e;
         }
         history.finish(messageId, outcome);
+    }
+
+    @PostMapping("/chat/{id}/{message}/review")
+    String modelReview(@PathVariable UUID id, @PathVariable String message, Principal operator) {
+        evaluate(id, message, operator);
+        return back(id.toString());
+    }
+
+    @PostMapping("/api/v1/chat/{id}/{message}/review")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void evaluate(@PathVariable UUID id, @PathVariable String message, Principal operator) {
+        reviews.check(
+                history.require(operator.getName(), id.toString()), message, new ChatSteps(db, message, operations));
     }
 
     @PostMapping("/chat/{id}/{message}/decide")
