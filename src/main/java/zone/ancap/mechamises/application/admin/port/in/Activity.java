@@ -6,7 +6,15 @@ import java.util.Optional;
 public interface Activity {
     record Filter(String queue, String author, Long poll, Long from, Long until, Integer page) {}
 
-    record Poll(long id, long started, Long finished, int pages, int fetched, int inserted, String error) {}
+    record Poll(
+            long id,
+            long started,
+            Long finished,
+            int pages,
+            int fetched,
+            int inserted,
+            String error,
+            java.math.BigDecimal usd) {}
 
     record Count(String queue, long total, long oldest) {}
 

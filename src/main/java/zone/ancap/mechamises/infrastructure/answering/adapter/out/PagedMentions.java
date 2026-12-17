@@ -10,6 +10,7 @@ import org.jdbi.v3.core.Jdbi;
 import zone.ancap.mechamises.application.answering.port.in.Operations;
 import zone.ancap.mechamises.application.answering.port.out.MentionSource;
 import zone.ancap.mechamises.application.answering.port.out.ReadingAllowance;
+import zone.ancap.mechamises.application.knowledge.service.QueryContext;
 import zone.ancap.mechamises.domain.answering.PostId;
 
 /** Each page and its checkpoint commit together. Only complete windows enter the work queue. */
@@ -31,7 +32,9 @@ public record PagedMentions(XMentions x, Jdbi db, JdbiInbox inbox, ReadingAllowa
             if (ops.current().stopped() || !ops.current().polling()) return;
             Window window = db.inTransaction(h -> resume(h, policy.pageSize(), policy.maxAgeHours()));
             try {
-                var page = x.page(window.since(), window.token(), window.end(), window.size(), window.start());
+                var page = ScopedValue.where(QueryContext.POLL, window.id())
+                        .call(() ->
+                                x.page(window.since(), window.token(), window.end(), window.size(), window.start()));
                 db.useTransaction(h -> save(h, window, page));
                 if (page.next() == null) return;
             } catch (RuntimeException failure) {

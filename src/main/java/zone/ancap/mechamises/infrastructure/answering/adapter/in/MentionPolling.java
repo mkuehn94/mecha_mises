@@ -19,7 +19,22 @@ public class MentionPolling implements SchedulingConfigurer {
     private PollingPace pace;
     private Operations operations;
     private long revision = -1;
-    private Instant next = Instant.MIN;
+    private volatile Instant next = Instant.MIN;
+    private volatile boolean running;
+    private volatile boolean failed;
+
+    public record Schedule(String state, Long nextAt) {}
+
+    public Schedule schedule() {
+        var policy = operations.current();
+        if (policy.stopped()) return new Schedule("stopped", null);
+        if (!policy.polling()) return new Schedule("paused", null);
+        if (policy.account().isBlank()) return new Schedule("disconnected", null);
+        if (running) return new Schedule("running", null);
+        var due = next;
+        if (due.equals(Instant.MIN) || revision != policy.version()) return new Schedule("ready", null);
+        return new Schedule(failed ? "backoff" : "waiting", due.toEpochMilli());
+    }
 
     public MentionPolling(AnswerMentions answers, Operations operations) {
         this.operations = operations;
@@ -37,8 +52,11 @@ public class MentionPolling implements SchedulingConfigurer {
     }
 
     void poll() {
+        running = true;
+        failed = true;
         try {
             answerMentions.run();
+            failed = false;
             pace.succeeded();
         } catch (ServiceUnavailableException e) {
             pace.failed();
@@ -46,6 +64,9 @@ public class MentionPolling implements SchedulingConfigurer {
         } catch (RuntimeException e) {
             pace.failed();
             log.error("A round failed unexpectedly. Next try in {}", pace.pause(), e);
+        } finally {
+            next = Instant.now().plus(pace.pause());
+            running = false;
         }
     }
 
@@ -61,6 +82,5 @@ public class MentionPolling implements SchedulingConfigurer {
         }
         if (Instant.now().isBefore(next)) return;
         poll();
-        next = Instant.now().plus(pace.pause());
     }
 }

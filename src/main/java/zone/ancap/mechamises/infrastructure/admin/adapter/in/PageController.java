@@ -27,6 +27,7 @@ import zone.ancap.mechamises.application.answering.port.in.LimitReport;
 import zone.ancap.mechamises.application.audit.port.out.Expenses;
 import zone.ancap.mechamises.application.xaccount.port.out.Connections;
 import zone.ancap.mechamises.infrastructure.admin.config.SecondFactor;
+import zone.ancap.mechamises.infrastructure.answering.adapter.in.MentionPolling;
 import zone.ancap.mechamises.infrastructure.xaccount.config.XProperties;
 
 /** Serves the login page and the overview. */
@@ -34,6 +35,7 @@ import zone.ancap.mechamises.infrastructure.xaccount.config.XProperties;
 class PageController {
     private final OverviewSettings preferences;
     private final SecondFactor factor;
+    private final MentionPolling polling;
 
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("HH:mm 'UTC'").withZone(ZoneOffset.UTC);
@@ -52,6 +54,7 @@ class PageController {
 
     PageController(
             SecondFactor factor,
+            MentionPolling polling,
             OverviewSettings preferences,
             zone.ancap.mechamises.application.answering.port.in.Operations operations,
             Connections connections,
@@ -63,6 +66,7 @@ class PageController {
             Statistics statistics) {
         this.preferences = preferences;
         this.factor = factor;
+        this.polling = polling;
         this.alerts = alerts;
         this.operations = operations;
         this.connections = connections;
@@ -88,6 +92,7 @@ class PageController {
             List<Gauge> limits,
             List<Row> costs,
             List<Alerts.Incident> alerts,
+            MentionPolling.Schedule schedule,
             long now) {}
 
     @GetMapping("/api/v1/overview")
@@ -102,6 +107,7 @@ class PageController {
                 limits.gauges(),
                 costsToday(),
                 alerts.active(),
+                polling.schedule(),
                 Instant.now().toEpochMilli());
     }
 
@@ -125,6 +131,7 @@ class PageController {
         model.addAttribute("dashboard", stats(filter));
         Overview overview = overview();
         model.addAttribute("snapshot", overview.activity());
+        model.addAttribute("schedule", overview.schedule());
         model.addAttribute("working", overview.working());
         model.addAttribute("now", overview.now());
         model.addAttribute("incidents", overview.alerts());

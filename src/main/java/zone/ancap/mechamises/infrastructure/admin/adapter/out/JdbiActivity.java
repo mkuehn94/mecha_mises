@@ -46,8 +46,11 @@ class JdbiActivity implements Activity {
             var counts = h.createQuery(ENTRIES + "SELECT queue, count(*), min(received_at) FROM entries GROUP BY queue")
                     .map((r, ctx) -> new Count(r.getString(1), r.getLong(2), r.getLong(3)))
                     .list();
-            var polls = h.createQuery(
-                            "SELECT * FROM active_poll_run ORDER BY started_at DESC,id DESC LIMIT (SELECT page_size FROM active_overview_setting)")
+            var polls = h.createQuery("""
+                            SELECT p.*, (SELECT sum(nano_usd) FROM expense e WHERE e.poll_id=p.id
+                            AND e.x_account_id=p.x_account_id) AS cost
+                            FROM active_poll_run p ORDER BY started_at DESC,id DESC LIMIT (SELECT page_size FROM active_overview_setting)
+                            """)
                     .map((r, ctx) -> new Poll(
                             r.getLong("id"),
                             r.getLong("started_at"),
@@ -55,7 +58,8 @@ class JdbiActivity implements Activity {
                             r.getInt("pages"),
                             r.getInt("fetched"),
                             r.getInt("inserted"),
-                            r.getString("error")))
+                            r.getString("error"),
+                            r.getObject("cost") == null ? null : java.math.BigDecimal.valueOf(r.getLong("cost"), 9)))
                     .list();
             return new Snapshot(counts, polls);
         });

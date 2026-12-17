@@ -22,6 +22,23 @@ class MentionPollingTest {
     private final MentionPolling polling = new MentionPolling(answerMentions, pace);
 
     @Test
+    void reportsTheNextRetryAfterAnOutage() {
+        var ops = mock(zone.ancap.mechamises.application.answering.port.in.Operations.class);
+        org.mockito.Mockito.when(ops.current())
+                .thenReturn(new zone.ancap.mechamises.domain.answering.RunPolicy(
+                        "1", 0, true, false, false, 60, 3600, 100, 5, 24, 5));
+        var job = new MentionPolling(answerMentions, ops);
+        assertThat(job.schedule().state()).isEqualTo("ready");
+        doThrow(new ServiceUnavailableException("wiki", null))
+                .when(answerMentions)
+                .run();
+        long start = System.currentTimeMillis();
+        job.tick();
+        assertThat(job.schedule().state()).isEqualTo("backoff");
+        assertThat(job.schedule().nextAt()).isGreaterThanOrEqualTo(start + 120000);
+    }
+
+    @Test
     void slowsDownDuringAnOutageAndRecovers(CapturedOutput output) {
         doThrow(new ServiceUnavailableException("wiki", null))
                 .when(answerMentions)

@@ -28,11 +28,12 @@ public class JdbiExpenses implements Expenses {
         String simulated =
                 QueryContext.TEST.orElse(false) && QueryContext.MENTION.isBound() ? QueryContext.MENTION.get() : null;
         jdbi.useHandle(handle -> handle.createUpdate("""
-            INSERT INTO expense (x_account_id, category, nano_usd, spent_at, test_mention_id, model, step_id)
+            INSERT INTO expense (x_account_id, category, nano_usd, spent_at, test_mention_id, model, step_id, poll_id)
             VALUES (CASE WHEN :simulated IS NULL THEN (SELECT account_id FROM current_bot) ELSE 'testchat' END,
-                    :category, :nanoUsd, :at, :simulated, :model, :step)
+                    :category, :nanoUsd, :at, :simulated, :model, :step, :poll)
             """)
                 .bind("simulated", simulated)
+                .bind("poll", QueryContext.POLL.isBound() ? QueryContext.POLL.get() : null)
                 .bind("step", QueryContext.STEP.isBound() ? QueryContext.STEP.get() : null)
                 .bind("model", QueryContext.MODEL.isBound() ? QueryContext.MODEL.get() : null)
                 .bind("category", expense.category().name())

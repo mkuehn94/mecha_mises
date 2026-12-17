@@ -34,7 +34,7 @@ class DetectAlertsTest {
 
     @Test
     void preservesAlertsForActionableQueuesRegardlessOfPolling() {
-        var run = new Poll(7, 300000, null, 1, 1, 1, "error");
+        var run = new Poll(7, 300000, null, 1, 1, 1, "error", null);
         var data = new Snapshot(
                 List.of(
                         new Count("inbox", 5, 0),
@@ -45,7 +45,7 @@ class DetectAlertsTest {
         var notBudget = new Gauge("DRAFTS_PER_DAY", BigDecimal.ONE, BigDecimal.ONE, Optional.empty());
         assertThat(monitor.detect(data, List.of(notBudget), active, 400000, 0, Set.of()))
                 .containsExactlyInAnyOrderEntriesOf(Map.of("cases", "2", "backlog", "10", "pollError", "#7"));
-        var success = new Poll(8, 300000, 400000L, 1, 1, 1, null);
+        var success = new Poll(8, 300000, 400000L, 1, 1, 1, null, null);
         assertThat(monitor.detect(new Snapshot(List.of(), List.of(success)), List.of(), active, 400000, 0, Set.of()))
                 .isEmpty();
     }

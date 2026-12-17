@@ -9,5 +9,7 @@ public final class QueryContext {
 
     public static final ScopedValue<Long> STEP = ScopedValue.newInstance();
 
+    public static final ScopedValue<Long> POLL = ScopedValue.newInstance();
+
     private QueryContext() {}
 }

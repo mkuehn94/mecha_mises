@@ -15,6 +15,8 @@
 
     <#include "overview-settings.ftlh">
     <div data-live data-refresh="${overviewPolicy.refreshSeconds()?c}">
+        <p class="note"><a href="<@spring.url '/operations'/>">Polling · <@spring.message "schedule.${schedule.state()}"/></a>
+        <#if schedule.nextAt()??> · <@spring.message "schedule.next"/> <@a.time schedule.nextAt()/></#if></p>
         <@a.refresh/>
         <@notices.active incidents/>
         <@a.cards/>

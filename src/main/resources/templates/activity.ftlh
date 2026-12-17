@@ -39,7 +39,7 @@
     <a href="<@spring.url "/queues"/>?poll=${run.id()?c}">Poll #${run.id()?c}</a>
     · <@time run.started()/>
     · <#if run.finished()??>${(run.finished()-run.started())?c} ms<#else><@spring.message "queue.running"/></#if>
-    <p class="note">${run.pages()} <@spring.message "queue.pages"/> · ${run.fetched()} <@spring.message "queue.fetched"/> · ${run.inserted()} <@spring.message "queue.inserted"/> · ${run.fetched()-run.inserted()} <@spring.message "queue.duplicates"/></p>
+    <p class="note">${run.pages()} <@spring.message "queue.pages"/> · ${run.fetched()} <@spring.message "queue.fetched"/> · ${run.inserted()} <@spring.message "queue.inserted"/> · ${run.fetched()-run.inserted()} <@spring.message "queue.duplicates"/><#if run.usd()??> · ${run.usd()?c} USD</#if></p>
     <#if run.error()??><p class="error">${run.error()}</p></#if>
 </#macro>
 <#macro entry row>

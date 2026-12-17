@@ -12,6 +12,19 @@ class JdbiActivityTest {
     private final JdbiActivity activity = new JdbiActivity(db);
 
     @Test
+    void sumsOnlyChargesForTheCurrentPoll() {
+        db.useHandle(h->h.execute("INSERT INTO poll_run(id,x_account_id,started_at) VALUES (10,'',100)"));
+        var costs = new zone.ancap.mechamises.infrastructure.audit.adapter.out.JdbiExpenses(db);
+        var expense = new zone.ancap.mechamises.domain.audit.Expense(
+                zone.ancap.mechamises.domain.audit.Category.X_MENTIONS,
+                new java.math.BigDecimal("0.001"),java.time.Instant.now());
+        ScopedValue.where(zone.ancap.mechamises.application.knowledge.service.QueryContext.POLL,10L)
+                .run(()->{costs.record(expense);costs.record(expense);});
+        costs.record(expense);
+        assertThat(activity.snapshot().polls().getFirst().usd()).isEqualByComparingTo("0.002");
+    }
+
+    @Test
     void attributesOnlyExpensesBoundToThisStep() {
         db.useHandle(h -> h.execute("""
             INSERT INTO mention(x_account_id,id,author_id,text,language,addresses_bot,received_at)

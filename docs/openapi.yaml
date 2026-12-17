@@ -1109,6 +1109,10 @@ components:
           - {type: 'null'}
         pages: {type: integer, format: int64}
         fetched: {type: integer, format: int64}
+        usd:
+          anyOf:
+          - {type: number}
+          - {type: 'null'}
         inserted: {type: integer, format: int64}
         error:
           anyOf:
@@ -1225,6 +1229,14 @@ components:
     Overview:
       type: object
       properties:
+        schedule:
+          type: object
+          properties:
+            state: {type: string}
+            nextAt:
+              anyOf:
+              - {type: integer, format: int64}
+              - {type: 'null'}
         activity: {$ref: '#/components/schemas/Snapshot'}
         working:
           type: array
