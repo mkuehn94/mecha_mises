@@ -3,6 +3,10 @@
 A bot that answers libertarian questions on X: factual, to the point, grounded in a wiki of libertarian
 literature, and posted only after a human has approved the reply.
 
+## Credits
+This project heavily relies on a lot of infrastructure built by https://github.com/otherfren
+for more details visit: https://moltrepublic.ai/
+
 **Status:** early. The bot looks up sources in the wiki and writes replies with a language model. An operator can log
 in and connect its X account. The bot then reads its mentions and drafts replies, but the drafts cannot be reviewed or
 posted yet.
