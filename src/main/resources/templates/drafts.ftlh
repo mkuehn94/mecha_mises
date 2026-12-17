@@ -10,6 +10,7 @@
         </p>
     </#if>
     <#assign de=.lang == "de">
+    <#if checkPolicy??><#include "reconciliation.ftlh"></#if>
     <#list drafts as draft>
         <article>
             <@layout.mention draft.mention()/>
@@ -45,6 +46,18 @@
                 </details>
             </#if>
             <#if draft.status() == "approved">
+                <#list pendingChecks![] as check>
+                    <#if check.draftId() == draft.id()>
+                        <p>${de?then("Automatische Prüfungen","Automatic checks")} ${check.attempts()} / ${checkPolicy.maxAttempts()} · ${check.status()?string}
+                            <#if check.lastCheck()??> · ${check.lastCheck()?string}</#if>
+                            <#if check.paging()> · ${de?then("Weitere Seiten offen","More pages pending")}</#if>
+                        </p>
+                    </#if>
+                </#list>
+                <form method="post" action="<@spring.url "/drafts/${draft.id()}/check"/>">
+                    <@layout.csrf/>
+                    <button type="submit">${de?then("Veröffentlichung prüfen","Check publication")}</button>
+                </form>
                 <p class="error"><@spring.message "drafts.notPostedYet"/> ${draft.reviewedBy()}</p>
             </#if>
             <div class="actions">
