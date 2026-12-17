@@ -796,6 +796,73 @@ paths:
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
+  /settings/reconciliation:
+    get:
+      operationId: checkPolicy
+      summary: Regeln der Nachprüfung lesen
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CheckPolicy'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: saveCheckPolicy
+      summary: Regeln der Nachprüfung ändern
+      x-permission: CONFIGURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CheckPolicy'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CheckPolicy'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /drafts/checks:
+    get:
+      operationId: checks
+      summary: Offene Nachprüfungen lesen
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Check'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /drafts/{id}/check:
+    post:
+      operationId: checkDraft
+      summary: Bereits gesendete Antwort auf X suchen
+      x-permission: REVIEW
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CheckResult'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer}
@@ -1453,3 +1520,34 @@ components:
       properties:
         key: {$ref: '#/components/schemas/Key'}
         secret: {type: string}
+    CheckPolicy:
+      type: object
+      properties:
+        account: {type: string}
+        version: {type: integer, format: int64}
+        enabled: {type: boolean}
+        initialDelaySeconds: {type: integer, minimum: 0, maximum: 86400}
+        intervalSeconds: {type: integer, minimum: 10, maximum: 86400}
+        maxAttempts: {type: integer, minimum: 1, maximum: 100}
+        pageSize: {type: integer, minimum: 5, maximum: 100}
+      required: [account, version, enabled, initialDelaySeconds, intervalSeconds, maxAttempts, pageSize]
+    Check:
+      type: object
+      properties:
+        draftId: {type: string, format: uuid}
+        startedAt: {type: string, format: date-time}
+        attempts: {type: integer, format: int64}
+        lastCheck:
+          anyOf:
+          - {type: string, format: date-time}
+          - {type: 'null'}
+        status:
+          type: string
+          enum: [WAITING, RUNNING, FOUND, NOT_FOUND, INCOMPLETE, PAUSED]
+        paging: {type: boolean}
+    CheckResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [FOUND, NOT_FOUND, INCOMPLETE, PAUSED]

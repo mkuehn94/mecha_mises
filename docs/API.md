@@ -44,6 +44,8 @@ GET benötigt `READ`, außer bei der Schlüsselverwaltung. Änderungen mit `vers
 | Meldungen und Telegram | `/operations/alerts` | PUT `/operations/alerts`, POST `/operations/alerts/{id}/ack`, `/operations/alerts/test` | OPERATE |
 | Entwürfe und Verlauf | `/drafts`, `/drafts/finished`, `/ignored` | POST `/drafts/{id}/edit`, `/drafts/{id}/deny` | REVIEW |
 | Veröffentlichung auf X | `/drafts` | POST `/drafts/{id}/post` | PUBLISH |
+| Nachprüfung auf X | `/drafts/checks` | POST `/drafts/{id}/check` | REVIEW |
+| Zeitplan der Nachprüfung | `/settings/reconciliation` | POST `/settings/reconciliation` | CONFIGURE |
 | Antwortregeln und Kosten | `/settings`, `/settings/spending`, `/persona` | POST auf denselben Pfaden | CONFIGURE |
 | Modelle und Wikis | `/models`, `/wikis` | POST auf denselben Pfaden | CONFIGURE |
 | Testchat | `/chat`, `/chat/{id}` | POST `/chat`, `/chat/{id}/ask`, `/chat/{id}/{message}/decide` | REVIEW |
@@ -52,7 +54,7 @@ GET benötigt `READ`, außer bei der Schlüsselverwaltung. Änderungen mit `vers
 | X-Verbindung | `/x/status` | POST `/x/connect`, `/x/callback`, `/x/disconnect` | OPERATE |
 | Schlüssel | `/keys` mit KEYS | POST `/keys`, `/keys/{id}/rotate`, DELETE `/keys/{id}` | KEYS |
 
-**Echte Nebenwirkungen.** Automatik und Veröffentlichung können auf X posten. Der Versand erfordert `--request-id UUID` für den Header `Idempotency-Key`. Pro Auftrag dieselbe UUID verwenden. Bei unklarem Ausgang vor einer bewussten Wiederholung mit `retry: true` den Versand prüfen. Der Telegram-Test verschickt eine echte Nachricht.
+**Echte Nebenwirkungen.** Automatik und Veröffentlichung können auf X posten. Der Versand erfordert `--request-id UUID` für den Header `Idempotency-Key`. Pro Auftrag dieselbe UUID verwenden. Bei unklarem Ausgang vor einer bewussten Wiederholung mit `retry: true` den Versand prüfen. Die Nachprüfung sucht auf X und veröffentlicht nichts. Auch `NOT_FOUND` schließt eine bereits gesendete Antwort nicht sicher aus. Der Telegram-Test verschickt eine echte Nachricht.
 
 ## Grenzen und Prüfung
 
