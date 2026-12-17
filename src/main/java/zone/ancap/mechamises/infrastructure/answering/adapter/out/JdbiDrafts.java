@@ -25,17 +25,20 @@ public class JdbiDrafts implements Drafts {
 
     private static final String SAVE = """
             INSERT INTO draft
-                (x_account_id, id, mention_id, text, written_at, status, reviewed_by, reviewed_at, expired_at, reply_id, posted_at)
+                (x_account_id, id, mention_id, version, text, written_at, status, reviewed_by, reviewed_at, expired_at, reply_id, posted_at)
             VALUES
-                ((SELECT account_id FROM current_bot), :id, :mention, :text, :writtenAt, :status, :reviewedBy, :reviewedAt, :expiredAt, :replyId, :postedAt)
+                ((SELECT account_id FROM current_bot), :id, :mention, :version, :text, :writtenAt, :status, :reviewedBy, :reviewedAt, :expiredAt, :replyId, :postedAt)
             ON CONFLICT (id) DO UPDATE SET
+                version = excluded.version, text = excluded.text,
                 status = excluded.status,
                 reviewed_by = excluded.reviewed_by,
                 reviewed_at = excluded.reviewed_at,
                 expired_at = excluded.expired_at,
                 reply_id = excluded.reply_id,
                 posted_at = excluded.posted_at
-                WHERE draft.x_account_id = excluded.x_account_id
+                WHERE draft.x_account_id = excluded.x_account_id AND (
+                    (draft.version = excluded.version AND draft.text = excluded.text)
+                    OR (draft.status = 'pending' AND excluded.status = 'pending' AND draft.version + 1 = excluded.version))
             """;
 
     private final Jdbi jdbi;
@@ -50,6 +53,7 @@ public class JdbiDrafts implements Drafts {
             Update update = handle.createUpdate(SAVE)
                     .bind("id", draft.id().value().toString())
                     .bind("mention", draft.mention().value())
+                    .bind("version", draft.version())
                     .bind("text", draft.text().value())
                     .bind("writtenAt", draft.writtenAt().toEpochMilli())
                     .bind("status", draft.status().name());
@@ -60,7 +64,28 @@ public class JdbiDrafts implements Drafts {
                 throw new IllegalStateException("Draft belongs to another account");
             }
             saveSources(handle, draft);
+            if (draft.version() > 0 && draft.status() instanceof Status.Pending) {
+                saveRevision(handle, draft);
+            }
         });
+    }
+
+    @Override
+    public boolean claim(UUID requestId, Draft draft, Operator operator, boolean retry) {
+        return jdbi.withHandle(h -> h.createUpdate("""
+            INSERT INTO publication_request(request_id,draft_id,version,operator,retry)
+            SELECT :requestId,id,version,:operator,:retry FROM active_draft
+            WHERE id=:id AND version=:version AND status=:status
+            ON CONFLICT(request_id) DO NOTHING
+            """)
+                        .bind("requestId", requestId.toString())
+                        .bind("operator", operator.name())
+                        .bind("retry", retry)
+                        .bind("id", draft.id().value().toString())
+                        .bind("version", draft.version())
+                        .bind("status", draft.status().name())
+                        .execute()
+                == 1);
     }
 
     @Override
@@ -147,6 +172,32 @@ public class JdbiDrafts implements Drafts {
                 .list();
     }
 
+    private static void saveRevision(Handle handle, Draft draft) {
+        Draft.Revision change = draft.revisions().getLast();
+        handle.createUpdate("""
+            INSERT INTO draft_revision(draft_id,version,previous_text,edited_by,edited_at)
+            VALUES(:id,:version,:previous,:actor,:at)
+            ON CONFLICT(draft_id,version) DO NOTHING
+            """)
+                .bind("id", draft.id().value().toString())
+                .bind("version", draft.version())
+                .bind("previous", change.previous().value())
+                .bind("actor", change.editor().name())
+                .bind("at", change.at().toEpochMilli())
+                .execute();
+    }
+
+    private static List<Draft.Revision> revisions(Handle handle, ResultSet draft) throws SQLException {
+        if (draft.getInt("version") == 0) return List.of();
+        return handle.createQuery("SELECT * FROM draft_revision WHERE draft_id=:id ORDER BY version")
+                .bind("id", draft.getString("id"))
+                .map((row, context) -> new Draft.Revision(
+                        new ReplyText(row.getString("previous_text")),
+                        new Operator(row.getString("edited_by")),
+                        instant(row, "edited_at")))
+                .list();
+    }
+
     private static Draft toDraft(ResultSet row, Handle handle) throws SQLException {
         return new Draft(
                 new DraftId(UUID.fromString(row.getString("id"))),
@@ -154,7 +205,8 @@ public class JdbiDrafts implements Drafts {
                 new ReplyText(row.getString("text")),
                 sourcesOf(handle, row.getString("id")),
                 instant(row, "written_at"),
-                toStatus(row));
+                toStatus(row),
+                revisions(handle, row));
     }
 
     private static Status toStatus(ResultSet row) throws SQLException {

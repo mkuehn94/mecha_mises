@@ -61,7 +61,9 @@ class XRepliesTest {
                 new XAccess(URI.create("http://localhost:" + server.getAddress().getPort()), connections, access),
                 new XPrices(new BigDecimal("0.001"), new BigDecimal("0.005"), new BigDecimal("0.01")),
                 expenses,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                TestDatabase.create(),
+                () -> true);
     }
 
     @AfterEach
@@ -115,12 +117,27 @@ class XRepliesTest {
                   {"id":"2002","text":"y","created_at":"2026-12-17T09:58:00.000Z",
                    "referenced_posts":[{"type":"replied_to","id":"1001"}]}]}""";
 
-        assertThat(replies.findReplyTo(MENTION))
+        assertThat(replies.findReplyTo(MENTION, new ReplyText("y")))
                 .contains(new Reply(new PostId("2002"), Instant.parse("2026-12-17T09:58:00Z")));
-        assertThat(replies.findReplyTo(new PostId("999"))).isEmpty();
+        assertThat(replies.findReplyTo(new PostId("999"), TEXT)).isEmpty();
         assertThat(requests.getFirst()).startsWith("GET /2/users/77/tweets?").contains("since_id=1001");
         assertThat(expenses.spentByCategorySince(NOW).get(Category.X_OWN_POSTS)).isEqualByComparingTo("0.004");
     }
+
+    @Test
+    void reconcilesTheFourthPageAndNeverPublishesDuringLookup() {
+        status = 200;
+        body = """
+        {"data":[{"id":"2002","text":"y","created_at":"2026-12-17T09:58:00.000Z",
+        "referenced_posts":[{"type":"replied_to","id":"1001"}]}]}""";
+        pagesBeforeMatch = 3;
+        assertThat(replies.findReplyTo(MENTION, new ReplyText("y"))).isPresent();
+        assertThat(requests).hasSize(4).allMatch(r -> r.startsWith("GET "));
+        assertThat(requests.getLast()).contains("pagination_token=p3");
+        assertThatThrownBy(() -> replies.findReplyTo(MENTION, TEXT)).isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    private int pagesBeforeMatch;
 
     private void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
@@ -129,7 +146,10 @@ class XRepliesTest {
                             exchange.getRequestMethod(),
                             exchange.getRequestURI(),
                             new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)));
-            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            String page = requests.size() <= pagesBeforeMatch
+                    ? "{\"meta\":{\"next_token\":\"p" + requests.size() + "\"}}"
+                    : body;
+            byte[] bytes = page.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(status, bytes.length);
             exchange.getResponseBody().write(bytes);

@@ -113,8 +113,8 @@ public class AnsweringConfiguration {
     }
 
     @Bean
-    ReplyPublisher replyPublisher(XAccess x, XPrices prices, Expenses expenses) {
-        return new XReplies(x, prices, expenses, CLOCK);
+    ReplyPublisher replyPublisher(XAccess x, XPrices prices, Expenses expenses, Jdbi db, LimitCheck limits) {
+        return new XReplies(x, prices, expenses, CLOCK, db, limits);
     }
 
     @Bean
@@ -129,6 +129,7 @@ public class AnsweringConfiguration {
 
     @Bean
     HandleMention handleMention(
+            Jdbi db,
             LimitCheck limitCheck,
             ModelJobs modelJobs,
             Literature literature,
@@ -143,7 +144,8 @@ public class AnsweringConfiguration {
                 ignoredMentions,
                 inbox,
                 settings,
-                CLOCK);
+                CLOCK,
+                new zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiSteps(db, CLOCK));
     }
 
     @Bean

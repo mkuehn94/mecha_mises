@@ -40,7 +40,7 @@ class McpWikiTest {
 
         assertThat(wiki.search("Mindestlohn", 3))
                 .containsExactly(new SearchHit(
-                        "begriffe/mindestlohn.md", "Mindestlohn", "Kernidee", "Ein Mindestpreis für Arbeit…"));
+                        "begriffe/mindestlohn.md", "Mindestlohn", "Kernidee", "Ein Mindestpreis für Arbeit…", 26.2));
         assertThat(server.onlyToolCall().get("name").asString()).isEqualTo("wiki_search");
         assertThat(server.onlyToolCall().at("/arguments/query").asString()).isEqualTo("Mindestlohn");
         assertThat(server.onlyToolCall().at("/arguments/limit").asInt()).isEqualTo(3);

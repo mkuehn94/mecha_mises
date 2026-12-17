@@ -45,6 +45,50 @@ class ReviewDraftsTest {
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
+    void postsOnlyTheVersionThatTheOperatorReviewed() {
+        writeDraft(NOW);
+        review.edit(ID, OPERATOR, 0, "Updated.");
+        assertThatThrownBy(() -> review.post(ID, OPERATOR, 0))
+                .isInstanceOf(java.util.ConcurrentModificationException.class);
+        assertThatThrownBy(() -> review.deny(ID, OPERATOR, 0))
+                .isInstanceOf(java.util.ConcurrentModificationException.class);
+        assertThatThrownBy(() -> review.edit(ID, OPERATOR, 0, "Old form"))
+                .isInstanceOf(java.util.ConcurrentModificationException.class);
+        assertThat(x.calls).isEmpty();
+        review.post(ID, OPERATOR, 1);
+        assertThat(x.calls).containsExactly("publish 1001: Updated.");
+    }
+
+    @Test
+    void rejectsInvalidEditsWithoutChangingTheDraft() {
+        writeDraft(NOW);
+        assertThatThrownBy(() -> review.edit(ID, OPERATOR, 0, "x".repeat(41)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> review.edit(ID, OPERATOR, 0, "https://example.org"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(drafts.find(ID)).contains(draft(NOW));
+        assertThat(x.calls).isEmpty();
+    }
+
+    @Test
+    void requiresAnExplicitRetryAndANewRequestIdAfterATimeout() {
+        writeDraft(NOW);
+        var first = UUID.randomUUID();
+        var second = UUID.randomUUID();
+        x.problem = new ServiceUnavailableException("X", null);
+        assertThatThrownBy(() -> review.requestPublication(ID, OPERATOR, 0, first, false))
+                .isSameAs(x.problem);
+        assertThatThrownBy(() -> review.requestPublication(ID, OPERATOR, 0, first, true))
+                .isInstanceOf(java.util.ConcurrentModificationException.class);
+        assertThatThrownBy(() -> review.requestPublication(ID, OPERATOR, 0, second, false))
+                .isInstanceOf(java.util.ConcurrentModificationException.class);
+        assertThat(x.calls).hasSize(1);
+        x.problem = null;
+        review.requestPublication(ID, OPERATOR, 0, second, true);
+        assertStatus(new Posted(REVIEW, REPLY));
+    }
+
+    @Test
     void neverContactsXForAnUnknownDraft() {
         assertThatThrownBy(() -> review.post(ID, OPERATOR))
                 .isInstanceOf(NoSuchElementException.class)
@@ -229,7 +273,7 @@ class ReviewDraftsTest {
         }
 
         @Override
-        public Optional<Reply> findReplyTo(PostId mention) {
+        public Optional<Reply> findReplyTo(PostId mention, ReplyText expected) {
             calls.add("look for " + mention.value());
             if (lookupFailure != null) {
                 throw lookupFailure;

@@ -4,6 +4,7 @@ import java.security.Principal;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -17,6 +18,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import zone.ancap.mechamises.application.answering.port.out.Drafts;
@@ -36,6 +39,7 @@ import zone.ancap.mechamises.domain.answering.PostId;
 import zone.ancap.mechamises.domain.answering.Reply;
 import zone.ancap.mechamises.domain.answering.Review;
 import zone.ancap.mechamises.domain.answering.Source;
+import zone.ancap.mechamises.domain.answering.UnacceptableReplyException;
 
 /** Shows the operator what the bot wrote and what it ignored, and carries out decisions about drafts. */
 @Controller
@@ -59,7 +63,9 @@ class ReviewController {
             String writtenAt,
             String status,
             String reviewedBy,
-            String replyId) {}
+            String replyId,
+            int version,
+            List<Draft.Revision> revisions) {}
 
     /** An ignored mention, as the template needs it. */
     public record Ignored(Post mention, String reason, String detail, String at) {}
@@ -78,37 +84,76 @@ class ReviewController {
 
     @GetMapping("/drafts")
     String open(Model model) {
-        model.addAttribute(
-                "drafts", reviewDrafts.open().stream().map(this::toEntry).toList());
+        model.addAttribute("drafts", openDrafts());
+        model.addAttribute("requestId", UUID.randomUUID().toString());
         return "drafts";
+    }
+
+    @GetMapping("/api/v1/drafts")
+    @ResponseBody
+    List<Entry> openDrafts() {
+        return reviewDrafts.open().stream().map(this::toEntry).toList();
     }
 
     @GetMapping("/drafts/finished")
     String finished(Model model) {
-        model.addAttribute(
-                "drafts",
-                drafts.finished(ENTRIES_PER_PAGE).stream().map(this::toEntry).toList());
+        model.addAttribute("drafts", finishedDrafts());
         return "finished";
+    }
+
+    @GetMapping("/api/v1/drafts/finished")
+    @ResponseBody
+    List<Entry> finishedDrafts() {
+        return drafts.finished(ENTRIES_PER_PAGE).stream().map(this::toEntry).toList();
     }
 
     @GetMapping("/ignored")
     String ignored(Model model) {
-        model.addAttribute(
-                "mentions",
-                ignoredMentions.recent(ENTRIES_PER_PAGE).stream()
-                        .map(this::toIgnored)
-                        .toList());
+        model.addAttribute("mentions", ignoredMentions());
         return "ignored";
     }
 
+    @GetMapping("/api/v1/ignored")
+    @ResponseBody
+    List<Ignored> ignoredMentions() {
+        return ignoredMentions.recent(ENTRIES_PER_PAGE).stream()
+                .map(this::toIgnored)
+                .toList();
+    }
+
+    @PostMapping("/drafts/{id}/edit")
+    String edit(
+            @PathVariable UUID id,
+            @RequestParam int version,
+            @RequestParam String text,
+            Principal operator,
+            RedirectAttributes redirect) {
+        return decide(
+                "edited", () -> reviewDrafts.edit(new DraftId(id), operatorFrom(operator), version, text), redirect);
+    }
+
     @PostMapping("/drafts/{id}/post")
-    String post(@PathVariable UUID id, Principal operator, RedirectAttributes redirect) {
-        return decide("posted", () -> reviewDrafts.post(new DraftId(id), operatorFrom(operator)), redirect);
+    String post(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int version,
+            @RequestParam UUID requestId,
+            @RequestParam(defaultValue = "false") boolean retry,
+            Principal operator,
+            RedirectAttributes redirect) {
+        return decide(
+                "posted",
+                () -> reviewDrafts.requestPublication(
+                        new DraftId(id), operatorFrom(operator), version, requestId, retry),
+                redirect);
     }
 
     @PostMapping("/drafts/{id}/deny")
-    String deny(@PathVariable UUID id, Principal operator, RedirectAttributes redirect) {
-        return decide("denied", () -> reviewDrafts.deny(new DraftId(id), operatorFrom(operator)), redirect);
+    String deny(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "0") int version,
+            Principal operator,
+            RedirectAttributes redirect) {
+        return decide("denied", () -> reviewDrafts.deny(new DraftId(id), operatorFrom(operator), version), redirect);
     }
 
     @ExceptionHandler(NoSuchElementException.class)
@@ -127,7 +172,10 @@ class ReviewController {
         } catch (ServiceUnavailableException e) {
             log.warn("A decision could not be carried out", e);
             result = "unavailable";
-        } catch (IllegalDraftTransitionException _) {
+        } catch (UnacceptableReplyException e) {
+            result = "invalid";
+            redirect.addFlashAttribute("detail", e.getMessage());
+        } catch (IllegalDraftTransitionException | ConcurrentModificationException _) {
             result = "tooLate";
         }
         redirect.addFlashAttribute("result", result);
@@ -149,7 +197,9 @@ class ReviewController {
                 reviewOf(draft.status()).map(ReviewController::describe).orElse(null),
                 draft.status() instanceof Status.Posted posted
                         ? posted.reply().id().value()
-                        : null);
+                        : null,
+                draft.version(),
+                draft.revisions());
     }
 
     private Ignored toIgnored(IgnoredMention ignored) {

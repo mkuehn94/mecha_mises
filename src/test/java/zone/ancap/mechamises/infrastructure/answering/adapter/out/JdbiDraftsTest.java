@@ -42,6 +42,17 @@ class JdbiDraftsTest {
     }
 
     @Test
+    void storesTheHistoryAndRejectsAnOlderApproval() {
+        drafts.save(PENDING);
+        Draft first = PENDING.edit(new ReplyText("First edit"), OPERATOR, LATER);
+        assertSurvivesStorage(first);
+        Draft second = first.edit(new ReplyText("Second edit"), OPERATOR, LATER.plusSeconds(5));
+        assertSurvivesStorage(second);
+        assertThatThrownBy(() -> drafts.save(first.approve(OPERATOR, LATER))).isInstanceOf(IllegalStateException.class);
+        assertSurvivesStorage(second.approve(OPERATOR, LATER.plusSeconds(10)));
+    }
+
+    @Test
     void knowsWhichMentionsHaveADraft() {
         drafts.save(PENDING);
 
