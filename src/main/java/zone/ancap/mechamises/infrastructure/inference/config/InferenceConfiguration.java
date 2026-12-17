@@ -16,8 +16,12 @@ import zone.ancap.mechamises.infrastructure.inference.adapter.out.SecondTryModel
 public class InferenceConfiguration {
 
     @Bean
-    LanguageModel languageModel(InferenceProperties properties, Expenses expenses) {
+    LanguageModel languageModel(
+            InferenceProperties properties,
+            Expenses expenses,
+            zone.ancap.mechamises.application.audit.port.out.ModelBudget budget) {
         LanguageModel model = new OpenAiLanguageModel(properties);
-        return new SecondTryModel(new CostRecordingModel(model, expenses, Clock.systemUTC()));
+        var recording = new CostRecordingModel(model, expenses, Clock.systemUTC());
+        return new SecondTryModel(request -> budget.reserveModel(() -> recording.complete(request)));
     }
 }

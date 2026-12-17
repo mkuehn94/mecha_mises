@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -38,7 +37,6 @@ import zone.ancap.mechamises.domain.answering.PostId;
 import zone.ancap.mechamises.domain.answering.PostText;
 import zone.ancap.mechamises.domain.audit.Provider;
 import zone.ancap.mechamises.domain.xaccount.XAccount;
-import zone.ancap.mechamises.infrastructure.answering.config.XPrices;
 import zone.ancap.mechamises.infrastructure.audit.adapter.out.JdbiExpenses;
 import zone.ancap.mechamises.infrastructure.config.TestDatabase;
 
@@ -68,7 +66,7 @@ class XMentionsTest {
         URI apiUrl = URI.create("http://localhost:" + server.getAddress().getPort());
         mentions = new XMentions(
                 new XAccess(apiUrl, connections, access),
-                new XPrices(new BigDecimal("0.001"), new BigDecimal("0.005"), new BigDecimal("0.01")),
+                ReservationsTest.forTest(expenses),
                 connections,
                 expenses,
                 Clock.fixed(NOW, ZoneOffset.UTC));

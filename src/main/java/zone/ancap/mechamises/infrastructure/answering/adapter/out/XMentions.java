@@ -41,14 +41,14 @@ public class XMentions {
     private static final Pattern LEADING_TAGS = Pattern.compile("^(?:@\\w+\\s*)*");
 
     private final XAccess x;
-    private final XPrices prices;
+    private final Reservations reservations;
     private final Connections connections;
     private final Expenses expenses;
     private final Clock clock;
 
-    public XMentions(XAccess x, XPrices prices, Connections connections, Expenses expenses, Clock clock) {
+    public XMentions(XAccess x, Reservations reservations, Connections connections, Expenses expenses, Clock clock) {
         this.x = x;
-        this.prices = prices;
+        this.reservations = reservations;
         this.connections = connections;
         this.expenses = expenses;
         this.clock = clock;
@@ -71,6 +71,13 @@ public class XMentions {
     }
 
     Page page(Optional<PostId> newestKnown, String token, Instant end, int size, String start) {
+        return reservations.x(
+                p -> p.ownRead().add(p.otherPost()).multiply(BigDecimal.valueOf(size)),
+                p -> readPage(newestKnown, token, end, size, start, p));
+    }
+
+    private Page readPage(
+            Optional<PostId> newestKnown, String token, Instant end, int size, String start, XPrices prices) {
         XAccount account = x.account();
         GetMentionsOptions options = optionsFor(newestKnown, start).maxResults(size);
         if (token != null) options.paginationToken(token);
