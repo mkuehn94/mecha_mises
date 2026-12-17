@@ -191,6 +191,7 @@ class ReviewPagesTest {
                 .andExpect(flash().attribute("detail", "This post was deleted."));
         show("/drafts").andExpect(content().string(containsString("Try again")));
 
+        when(x.retry(MENTION, draft.text())).thenCallRealMethod();
         when(x.findReplyTo(MENTION, draft.text())).thenThrow(new ServiceUnavailableException("X", null));
         press("post").andExpect(flash().attribute("result", "unavailable"));
     }
