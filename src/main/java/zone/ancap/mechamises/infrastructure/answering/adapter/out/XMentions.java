@@ -67,8 +67,12 @@ public class XMentions {
     }
 
     Page page(Optional<PostId> newestKnown, String token, Instant end, int size) {
+        return page(newestKnown, token, end, size, null);
+    }
+
+    Page page(Optional<PostId> newestKnown, String token, Instant end, int size, String start) {
         XAccount account = x.account();
-        GetMentionsOptions options = optionsFor(newestKnown).maxResults(size);
+        GetMentionsOptions options = optionsFor(newestKnown, start).maxResults(size);
         if (token != null) options.paginationToken(token);
         if (end != null) options.endTime(end.toString());
         Schemas.GetUsersMentionsResponse response =
@@ -89,19 +93,19 @@ public class XMentions {
                 next);
     }
 
-    private GetMentionsOptions optionsFor(Optional<PostId> newestKnown) {
+    private GetMentionsOptions optionsFor(Optional<PostId> newestKnown, String start) {
         GetMentionsOptions options = new GetMentionsOptions()
                 .maxResults(MOST_MENTIONS)
                 .postFields(FIELDS)
                 .expansions(WITH_REFERENCED_POSTS);
         return newestKnown
                 .map(newest -> options.sinceId(newest.value()))
-                .orElseGet(() -> options.startTime(startOfConnection()));
+                .orElseGet(() -> options.startTime(start == null ? startOfConnection(24) : start));
     }
 
-    private String startOfConnection() {
+    String startOfConnection(int hours) {
         Instant start = connections.connectedSince().orElseThrow(NotConnectedException::new);
-        Instant cutoff = clock.instant().minus(24, ChronoUnit.HOURS);
+        Instant cutoff = clock.instant().minus(hours, ChronoUnit.HOURS);
         return (start.isBefore(cutoff) ? cutoff : start)
                 .truncatedTo(ChronoUnit.SECONDS)
                 .toString();

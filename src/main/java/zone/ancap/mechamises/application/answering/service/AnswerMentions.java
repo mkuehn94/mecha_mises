@@ -18,14 +18,14 @@ public class AnswerMentions {
     private final Inbox inbox;
     private final ReadingAllowance allowance;
     private final Literature literature;
-    private final HandleMention handleMention;
+    private final java.util.function.Consumer<zone.ancap.mechamises.domain.answering.Mention> handleMention;
 
     public AnswerMentions(
             MentionSource source,
             Inbox inbox,
             ReadingAllowance allowance,
             Literature literature,
-            HandleMention handleMention) {
+            java.util.function.Consumer<zone.ancap.mechamises.domain.answering.Mention> handleMention) {
         this.source = source;
         this.inbox = inbox;
         this.allowance = allowance;
@@ -53,6 +53,6 @@ public class AnswerMentions {
     }
 
     private void handleWaitingMentions() {
-        inbox.waiting().forEach(handleMention::handle);
+        inbox.waiting().forEach(handleMention);
     }
 }

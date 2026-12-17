@@ -2,20 +2,17 @@ package zone.ancap.mechamises.application.answering.service;
 
 import java.time.Clock;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import zone.ancap.mechamises.application.answering.port.out.Drafts;
 import zone.ancap.mechamises.application.answering.port.out.FailedTries;
 import zone.ancap.mechamises.application.answering.port.out.IgnoredMentions;
 import zone.ancap.mechamises.application.answering.port.out.ProcessingSteps;
-import zone.ancap.mechamises.application.knowledge.service.QueryContext;
 import zone.ancap.mechamises.domain.answering.Draft;
 import zone.ancap.mechamises.domain.answering.DraftId;
 import zone.ancap.mechamises.domain.answering.IgnoreReason;
 import zone.ancap.mechamises.domain.answering.IgnoredMention;
 import zone.ancap.mechamises.domain.answering.Mention;
 import zone.ancap.mechamises.domain.answering.PostId;
-import zone.ancap.mechamises.domain.answering.Question;
 import zone.ancap.mechamises.domain.answering.ReplyText;
 import zone.ancap.mechamises.domain.answering.Source;
 
@@ -25,12 +22,15 @@ import zone.ancap.mechamises.domain.answering.Source;
  * <p>If something fails, the exception is passed on and the mention can be handled again later. After too many failed
  * tries it is ignored, so that it does not hold up the others.
  */
-public class HandleMention {
+public class HandleMention implements java.util.function.Consumer<Mention> {
+    @Override
+    public void accept(Mention mention) {
+        handle(mention);
+    }
 
     private static final System.Logger log = System.getLogger(HandleMention.class.getName());
 
-    private final MentionScreening screening;
-    private final ReplyComposer composer;
+    private final PrepareAnswer answers;
     private final Drafts drafts;
     private final IgnoredMentions ignoredMentions;
     private final FailedTries failedTries;
@@ -60,8 +60,7 @@ public class HandleMention {
             Clock clock,
             ProcessingSteps steps) {
         this.steps = steps;
-        this.screening = screening;
-        this.composer = composer;
+        this.answers = new PrepareAnswer(screening, composer);
         this.drafts = drafts;
         this.ignoredMentions = ignoredMentions;
         this.failedTries = failedTries;
@@ -75,19 +74,13 @@ public class HandleMention {
         }
         AnsweringSettings current = settings.current();
         try {
-            ScopedValue.where(QueryContext.MENTION, mention.id().value()).run(() -> screenAndAnswer(mention, current));
+            switch (answers.prepare(mention, current, steps)) {
+                case Composition.Written(ReplyText text, List<Source> sources) -> saveDraft(mention, text, sources);
+                case Composition.Failed(Rejection rejection) -> ignore(mention, rejection);
+            }
         } catch (RuntimeException e) {
             giveUpAfterTooManyTries(mention, current.mostTries(), e);
             throw e;
-        }
-    }
-
-    private void screenAndAnswer(Mention mention, AnsweringSettings current) {
-        Optional<Rejection> rejection = steps.run("screening", () -> screening.screen(mention, current));
-        if (rejection.isPresent()) {
-            ignore(mention, rejection.get());
-        } else {
-            answer(mention, current);
         }
     }
 
@@ -101,14 +94,6 @@ public class HandleMention {
 
     private boolean isAlreadyHandled(PostId mention) {
         return drafts.existsFor(mention) || ignoredMentions.contains(mention);
-    }
-
-    private void answer(Mention mention, AnsweringSettings current) {
-        Question question = Question.from(mention, current.triage().mostCharacters());
-        switch (composer.compose(question, current.maxReplyLength(), steps)) {
-            case Composition.Written(ReplyText text, List<Source> sources) -> saveDraft(mention, text, sources);
-            case Composition.Failed(Rejection rejection) -> ignore(mention, rejection);
-        }
     }
 
     private void saveDraft(Mention mention, ReplyText text, List<Source> sources) {

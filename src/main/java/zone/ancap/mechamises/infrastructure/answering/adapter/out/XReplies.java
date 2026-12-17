@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.jdbi.v3.core.Jdbi;
+import zone.ancap.mechamises.application.answering.port.in.Operations;
 import zone.ancap.mechamises.application.answering.port.out.ReadingAllowance;
 import zone.ancap.mechamises.application.answering.port.out.ReplyPublisher;
 import zone.ancap.mechamises.application.answering.service.PostingRefusedException;
@@ -34,8 +35,17 @@ public class XReplies implements ReplyPublisher {
     private final Clock clock;
     private final Jdbi db;
     private final ReadingAllowance budget;
+    private final Operations ops;
 
-    public XReplies(XAccess x, XPrices prices, Expenses expenses, Clock clock, Jdbi db, ReadingAllowance budget) {
+    public XReplies(
+            XAccess x,
+            XPrices prices,
+            Expenses expenses,
+            Clock clock,
+            Jdbi db,
+            ReadingAllowance budget,
+            Operations ops) {
+        this.ops = ops;
         this.x = x;
         this.prices = prices;
         this.expenses = expenses;
@@ -46,7 +56,7 @@ public class XReplies implements ReplyPublisher {
 
     @Override
     public Reply publish(PostId mention, ReplyText text) {
-        if (!budget.mayRead()) throw new PostingRefusedException("X budget exhausted", null);
+        if (ops.current().stopped() || !budget.mayRead()) throw new PostingRefusedException("X budget exhausted", null);
         var post = new Schemas.CreatePostsRequest()
                 .text(text.value())
                 .reply(new Schemas.CreatePostsReply().inReplyToTweetId(mention.value()));
@@ -75,7 +85,7 @@ public class XReplies implements ReplyPublisher {
                         .mapTo(String.class)
                         .findOne()
                         .orElse(null));
-        for (int page = 0; page < 5 && budget.mayRead(); page++) {
+        for (int page = 0; page < ops.current().checkPages() && !ops.current().stopped() && budget.mayRead(); page++) {
             var result = readPage(account, mention, token);
             var match = matchingReply(result, mention, expected);
             token = result.getMeta() == null ? null : result.getMeta().getNextToken();
@@ -133,6 +143,14 @@ public class XReplies implements ReplyPublisher {
                 ? ""
                 : problem.getErrorData().path("detail").asText();
         return detail.isEmpty() ? "Status " + problem.getStatusCode() : detail;
+    }
+
+    boolean originalExists(PostId mention) {
+        if (!budget.mayRead() || ops.current().stopped()) throw new PostingRefusedException("Posting paused", null);
+        var response = x.request(c -> c.posts().getById(mention.value()));
+        recordCost(Category.X_PARENT_POSTS, prices.otherPost());
+        return response.getData() != null
+                && mention.value().equals(response.getData().getId());
     }
 
     private void recordCost(Category category, BigDecimal usd) {

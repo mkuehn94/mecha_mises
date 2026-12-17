@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import zone.ancap.mechamises.application.answering.port.in.Operations;
 import zone.ancap.mechamises.application.answering.port.out.Drafts;
 import zone.ancap.mechamises.application.answering.port.out.IgnoredMentions;
 import zone.ancap.mechamises.application.answering.port.out.Inbox;
@@ -101,6 +102,7 @@ public class AnsweringConfiguration {
 
     @Bean
     MentionSource mentionSource(
+            Operations ops,
             XAccess x,
             XPrices prices,
             Connections connections,
@@ -109,12 +111,14 @@ public class AnsweringConfiguration {
             JdbiInbox inbox,
             LimitCheck limits) {
         return new zone.ancap.mechamises.infrastructure.answering.adapter.out.PagedMentions(
-                new XMentions(x, prices, connections, expenses, CLOCK), db, inbox, limits, CLOCK);
+                new XMentions(x, prices, connections, expenses, CLOCK), db, inbox, limits, CLOCK, ops);
     }
 
     @Bean
-    ReplyPublisher replyPublisher(XAccess x, XPrices prices, Expenses expenses, Jdbi db, LimitCheck limits) {
-        return new XReplies(x, prices, expenses, CLOCK, db, limits);
+    ReplyPublisher replyPublisher(
+            Operations ops, XAccess x, XPrices prices, Expenses expenses, Jdbi db, LimitCheck limits) {
+        return new zone.ancap.mechamises.infrastructure.answering.adapter.out.LiveDelivery(
+                new XReplies(x, prices, expenses, CLOCK, db, limits, ops), ops, db, CLOCK);
     }
 
     @Bean
@@ -154,7 +158,17 @@ public class AnsweringConfiguration {
             Inbox inbox,
             LimitCheck limitCheck,
             Literature literature,
-            HandleMention handleMention) {
-        return new AnswerMentions(source, inbox, limitCheck, literature, handleMention);
+            HandleMention handleMention,
+            Operations ops,
+            ReviewDrafts review,
+            Jdbi db,
+            IgnoredMentions ignored) {
+        return new AnswerMentions(
+                source,
+                inbox,
+                limitCheck,
+                literature,
+                new zone.ancap.mechamises.infrastructure.answering.adapter.out.LiveInbox(
+                        ops, handleMention, review, db, ignored, CLOCK));
     }
 }

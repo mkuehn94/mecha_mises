@@ -5,6 +5,11 @@
 <#import "activity.ftlh" as a>
 
 <@layout.page titleKey="home.title">
+    <div class="actions">
+        <a href="<@spring.url '/operations'/>"><@spring.message "operations.title"/> · <@spring.message (policy.automatic())?then("operations.automatic","operations.manual")/></a>
+        <#if policy.stopped()><strong class="error"><@spring.message "operations.stopped"/></strong>
+        <#else><form method="post" action="<@spring.url '/operations/stop'/>"><@layout.csrf/><button type="submit"><@spring.message "operations.stopped"/></button></form></#if>
+    </div>
     <p><@spring.message "home.loggedInAs"/> <strong>${username}</strong></p>
 
     <div data-live>

@@ -36,6 +36,7 @@ class PageController {
     /** A line of a table, as the template needs it. The reset time is null if the number does not start again. */
     public record Row(String name, String value, String resetsAt) {}
 
+    private final zone.ancap.mechamises.application.answering.port.in.Operations operations;
     private final Connections connections;
     private final XProperties xProperties;
     private final LimitReport limits;
@@ -44,12 +45,14 @@ class PageController {
     private final Statistics statistics;
 
     PageController(
+            zone.ancap.mechamises.application.answering.port.in.Operations operations,
             Connections connections,
             XProperties xProperties,
             LimitReport limits,
             Expenses expenses,
             Activity activity,
             Statistics statistics) {
+        this.operations = operations;
         this.connections = connections;
         this.xProperties = xProperties;
         this.limits = limits;
@@ -108,6 +111,7 @@ class PageController {
                         .filter(g -> g.used().compareTo(g.allowed()) >= 0)
                         .map(Gauge::limit)
                         .toList());
+        model.addAttribute("policy", operations.current());
         model.addAttribute("username", principal.getName());
         model.addAttribute(
                 "limits", overview.limits().stream().map(PageController::toRow).toList());

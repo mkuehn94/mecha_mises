@@ -3,9 +3,9 @@ package zone.ancap.mechamises.infrastructure.answering.adapter.in;
 import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.scheduling.TriggerContext;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
+import zone.ancap.mechamises.application.answering.port.in.Operations;
 import zone.ancap.mechamises.application.answering.service.AnswerMentions;
 import zone.ancap.mechamises.application.answering.service.PollingPace;
 import zone.ancap.mechamises.application.answering.service.ServiceUnavailableException;
@@ -16,7 +16,15 @@ public class MentionPolling implements SchedulingConfigurer {
     private static final Logger log = LoggerFactory.getLogger(MentionPolling.class);
 
     private final AnswerMentions answerMentions;
-    private final PollingPace pace;
+    private PollingPace pace;
+    private Operations operations;
+    private long revision = -1;
+    private Instant next = Instant.MIN;
+
+    public MentionPolling(AnswerMentions answers, Operations operations) {
+        this.operations = operations;
+        this.answerMentions = answers;
+    }
 
     public MentionPolling(AnswerMentions answerMentions, PollingPace pace) {
         this.answerMentions = answerMentions;
@@ -25,7 +33,7 @@ public class MentionPolling implements SchedulingConfigurer {
 
     @Override
     public void configureTasks(ScheduledTaskRegistrar registrar) {
-        registrar.addTriggerTask(this::poll, this::nextRound);
+        registrar.addFixedDelayTask(this::tick, java.time.Duration.ofSeconds(1));
     }
 
     void poll() {
@@ -41,8 +49,18 @@ public class MentionPolling implements SchedulingConfigurer {
         }
     }
 
-    private Instant nextRound(TriggerContext context) {
-        Instant lastRound = context.lastCompletion();
-        return lastRound == null ? Instant.now() : lastRound.plus(pace.pause());
+    void tick() {
+        var policy = operations.current();
+        if (policy.stopped() || !policy.polling()) return;
+        if (revision != policy.version()) {
+            revision = policy.version();
+            pace = new PollingPace(
+                    java.time.Duration.ofSeconds(policy.intervalSeconds()),
+                    java.time.Duration.ofSeconds(policy.maxPauseSeconds()));
+            next = Instant.MIN;
+        }
+        if (Instant.now().isBefore(next)) return;
+        poll();
+        next = Instant.now().plus(pace.pause());
     }
 }
