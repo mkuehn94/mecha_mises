@@ -21,6 +21,8 @@
     <div class="entry">
         <small><@a.time step.started()/> · ${((step.finished()!now)-step.started())?c} ms · <@spring.message "queue.attempt"/> ${step.attempt()}</small>
         <strong>${step.name()} · <@spring.message "queue.${step.status()}"/></strong>
+        <#if step.models()??><code>${step.models()}</code></#if>
+        <#if step.usd()??><small>${step.usd()?c} USD</small></#if>
         <#if step.detail()??>${step.detail()}</#if>
     </div>
     <#else><@spring.message "queue.empty"/></#list>

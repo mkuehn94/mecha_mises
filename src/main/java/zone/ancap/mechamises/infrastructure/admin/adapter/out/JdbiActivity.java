@@ -90,7 +90,9 @@ class JdbiActivity implements Activity {
     @Override
     public List<Step> steps(String id) {
         return db.withHandle(h -> h.createQuery("""
-            SELECT * FROM active_processing_step WHERE mention_id=:id ORDER BY started_at, id
+            SELECT s.*, GROUP_CONCAT(DISTINCT e.model) AS models, SUM(e.nano_usd) AS cost
+            FROM active_processing_step s LEFT JOIN expense e ON e.step_id=s.id AND e.x_account_id=s.x_account_id
+            WHERE s.mention_id=:id GROUP BY s.id ORDER BY s.started_at, s.id
             """)
                 .bind("id", id)
                 .map((r, ctx) -> new Step(
@@ -99,7 +101,9 @@ class JdbiActivity implements Activity {
                         nullable(r, "finished_at"),
                         r.getString("status"),
                         r.getString("detail"),
-                        r.getInt("attempt")))
+                        r.getInt("attempt"),
+                        r.getString("models"),
+                        r.getObject("cost") == null ? null : java.math.BigDecimal.valueOf(r.getLong("cost"), 9)))
                 .list());
     }
 

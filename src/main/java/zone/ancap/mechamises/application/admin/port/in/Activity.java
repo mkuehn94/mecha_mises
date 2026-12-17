@@ -23,7 +23,15 @@ public interface Activity {
             int failures,
             String reason) {}
 
-    record Step(String name, long started, Long finished, String status, String detail, int attempt) {}
+    record Step(
+            String name,
+            long started,
+            Long finished,
+            String status,
+            String detail,
+            int attempt,
+            String models,
+            java.math.BigDecimal usd) {}
 
     Snapshot snapshot();
 

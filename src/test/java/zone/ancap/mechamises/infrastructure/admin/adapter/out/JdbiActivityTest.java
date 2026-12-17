@@ -12,6 +12,32 @@ class JdbiActivityTest {
     private final JdbiActivity activity = new JdbiActivity(db);
 
     @Test
+    void attributesOnlyExpensesBoundToThisStep() {
+        db.useHandle(h -> h.execute("""
+            INSERT INTO mention(x_account_id,id,author_id,text,language,addresses_bot,received_at)
+            VALUES ('','1','42','One','ENGLISH',1,101)
+        """));
+        var steps = new zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiSteps(
+                db, java.time.Clock.systemUTC());
+        var costs = new zone.ancap.mechamises.infrastructure.audit.adapter.out.JdbiExpenses(db);
+        var expense = new zone.ancap.mechamises.domain.audit.Expense(
+                zone.ancap.mechamises.domain.audit.Category.REPLY,
+                new java.math.BigDecimal("0.001"),
+                java.time.Instant.now());
+        ScopedValue.where(zone.ancap.mechamises.application.knowledge.service.QueryContext.MENTION, "1")
+                .where(zone.ancap.mechamises.application.knowledge.service.QueryContext.MODEL, "local-model")
+                .run(() -> steps.run("reply", () -> {
+                    costs.record(expense);
+                    costs.record(expense);
+                    return true;
+                }));
+        costs.record(expense);
+        var step = activity.steps("1").getFirst();
+        assertThat(step.models()).isEqualTo("local-model");
+        assertThat(step.usd()).isEqualByComparingTo("0.002");
+    }
+
+    @Test
     void separatesAccountsAndFiltersByAuthorPollAndTime() {
         db.useHandle(h -> {
             h.execute("INSERT INTO poll_run(id,x_account_id,started_at) VALUES (10,'',100),(11,'other',200)");

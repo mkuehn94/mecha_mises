@@ -7,5 +7,7 @@ public final class QueryContext {
 
     public static final ScopedValue<String> MODEL = ScopedValue.newInstance();
 
+    public static final ScopedValue<Long> STEP = ScopedValue.newInstance();
+
     private QueryContext() {}
 }

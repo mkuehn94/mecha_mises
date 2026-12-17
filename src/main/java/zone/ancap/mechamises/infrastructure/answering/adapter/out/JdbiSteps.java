@@ -28,7 +28,7 @@ public record JdbiSteps(Jdbi db, Clock clock) implements ProcessingSteps {
                 .one());
         T value;
         try {
-            value = action.get();
+            value = ScopedValue.where(QueryContext.STEP, id).call(action::get);
         } catch (RuntimeException failure) {
             finish(id, "failed", failure.getClass().getSimpleName());
             throw failure;

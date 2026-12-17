@@ -21,7 +21,8 @@ public record ModelReviewer(
         ModelSelection models,
         ModelSettings.Provider prompts,
         AnsweringSettings.Provider settings,
-        Operations operations)
+        Operations operations,
+        JdbiSteps steps)
         implements CaseReviewer {
 
     private static final String FORMAT = """
@@ -35,10 +36,15 @@ public record ModelReviewer(
 
     public Evaluation evaluate(ReviewCase item, Policy policy) {
         var selected = models.current().models().review();
+        return ScopedValue.where(QueryContext.MENTION, item.mention())
+                .where(QueryContext.MODEL, selected)
+                .call(() -> steps.run("case_review", () -> review(item, policy, selected)));
+    }
+
+    private Evaluation review(ReviewCase item, Policy policy, String selected) {
         var mention = inbox.find(new PostId(item.mention())).orElseThrow();
         var question = Question.from(mention, settings.current().triage().mostCharacters());
-        var sources = ScopedValue.where(QueryContext.MENTION, item.mention())
-                .call(() -> literature.find(question.text().value(), question.language()));
+        var sources = literature.find(question.text().value(), question.language());
         if (sources.isEmpty() || operations.current().stopped())
             return new Evaluation(selected, item.text(), "DEFER", BigDecimal.ZERO, sources, false);
         var input = ModelInput.about(question)
