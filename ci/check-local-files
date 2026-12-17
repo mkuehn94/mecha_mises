@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Keep local-only paths out of the index. Also usable in a fresh checkout.
+set -eu
+patterns=(.gitignore .mvn/ mvnw mvnw.cmd .idea/ .vscode/ '*.iml'
+          .classpath .project .settings/ .factorypath target/ .env '.env.*' '*.db' '*.db-shm' '*.db-wal')
+if [[ ${1:-} == --setup ]]; then
+    file=$(git rev-parse --git-path info/exclude)
+    mkdir -p "$(dirname "$file")"
+    touch "$file"
+    for pattern in "${patterns[@]}"; do
+        grep -Fxq -- "$pattern" "$file" || printf '%s\n' "$pattern" >> "$file"
+    done
+fi
+matches=$(git ls-files --cached --ignored "${patterns[@]/#/--exclude=}")
+if [[ -n $matches ]]; then
+    printf 'Remove local files from the index:\n%s\n' "$matches" >&2
+    exit 1
+fi

@@ -18,6 +18,10 @@ drafts replies. An operator reviews each draft and posts or denies it.
 
 ## Commands
 
+After cloning, run `ci/check-local-files --setup` to install local exclusions in `.git/info/exclude`.
+The same script checks the Git index in CI before builds.
+
+
 | What                                   | Command                              |
 |----------------------------------------|--------------------------------------|
 | Run the tests                          | `mvn test`                        |
