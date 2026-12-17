@@ -45,7 +45,7 @@ public record ManualGeneration(
                 eligible(old.mention());
                 var current = pending(id, version);
                 drafts.save(current.revise(proposed.text(), proposed.sources(), actor, Instant.now()));
-                audit(current.mention(), actor, "regenerate");
+                audit(current.mention(), actor, "regenerate", "done");
             });
         }
     }
@@ -53,15 +53,8 @@ public record ManualGeneration(
     public synchronized void reprocess(PostId id, String account, int attempts, Operator actor) {
         try (var session = AccountSession.use()) {
             if (!operations.current().account().equals(account)) throw new ConcurrentModificationException();
-            eligible(id);
-            int claimed = db.withHandle(h -> h.execute("""
-                UPDATE mention SET failed_tries=failed_tries+1
-                WHERE x_account_id=? AND id=? AND failed_tries=?
-                AND id IN (SELECT mention_id FROM active_ignored_mention WHERE reason='GAVE_UP')
-                AND id NOT IN (SELECT mention_id FROM active_draft)
-                """, account, id.value(), attempts));
-            if (claimed != 1) throw new ConcurrentModificationException();
-            var proposed = propose(id);
+            requireFailure(id, attempts);
+            var proposed = retry(id, account, actor);
             db.useTransaction(h -> {
                 eligible(id);
                 int removed = h.execute("""
@@ -70,17 +63,49 @@ public record ManualGeneration(
                     """, account, id.value());
                 if (removed != 1) throw new ConcurrentModificationException();
                 drafts.save(proposed);
-                audit(id, actor, "reprocess");
+                audit(id, actor, "reprocess", "done");
             });
+        }
+    }
+
+    private void requireFailure(PostId id, int attempts) {
+        boolean current = db.withHandle(h -> h.createQuery("""
+            SELECT EXISTS (SELECT 1 FROM active_mention WHERE id=? AND failed_tries=?
+                AND id IN (SELECT mention_id FROM active_ignored_mention WHERE reason='GAVE_UP')
+                AND id NOT IN (SELECT mention_id FROM active_draft))
+            """)
+                .bind(0, id.value())
+                .bind(1, attempts)
+                .mapTo(Boolean.class)
+                .one());
+        if (!current) throw new ConcurrentModificationException();
+    }
+
+    private Draft retry(PostId id, String account, Operator actor) {
+        eligible(id);
+        var mention = inbox.find(id).orElseThrow();
+        try {
+            return handling.propose(mention);
+        } catch (RuntimeException failure) {
+            db.useTransaction(h -> {
+                audit(id, actor, "reprocess", "failed");
+                h.execute(
+                        "UPDATE mention SET failed_tries=failed_tries+1 WHERE x_account_id=? AND id=?",
+                        account,
+                        id.value());
+                h.execute("""
+                    UPDATE ignored_mention SET detail=?, ignored_at=? WHERE x_account_id=? AND mention_id=? AND reason='GAVE_UP'
+                    """, failure.getClass().getSimpleName(), System.currentTimeMillis(), account, id.value());
+            });
+            throw failure;
         }
     }
 
     private Draft pending(DraftId id, int version) {
         Draft draft = drafts.find(id).orElseThrow();
         draft.checkVersion(version);
-        if (!(draft.expireIfOverdue(settings.current().reviewPeriod(), Instant.now())
-                        .status()
-                instanceof Draft.Status.Pending)) throw new ConcurrentModificationException();
+        var checked = draft.expireIfOverdue(settings.current().reviewPeriod(), Instant.now());
+        if (!(checked.status() instanceof Draft.Status.Pending)) throw new ConcurrentModificationException();
         return draft;
     }
 
@@ -105,11 +130,11 @@ public record ManualGeneration(
         if (!allowed) throw new ConcurrentModificationException("INELIGIBLE");
     }
 
-    private void audit(PostId id, Operator actor, String action) {
+    private void audit(PostId id, Operator actor, String action, String status) {
         long now = System.currentTimeMillis();
         db.useHandle(h -> h.execute("""
             INSERT INTO processing_step (x_account_id,mention_id,poll_id,name,started_at,finished_at,status,detail,attempt)
-            SELECT x_account_id,id,poll_id,?,?,?,'done',?,MAX(1,failed_tries) FROM active_mention WHERE id=?
-            """, action, now, now, actor.name(), id.value()));
+            SELECT x_account_id,id,poll_id,?,?,?,?,?,failed_tries+1 FROM active_mention WHERE id=?
+            """, action, now, now, status, actor.name(), id.value()));
     }
 }
