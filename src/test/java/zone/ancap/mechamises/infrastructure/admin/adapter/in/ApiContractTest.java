@@ -2,6 +2,7 @@ package zone.ancap.mechamises.infrastructure.admin.adapter.in;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
@@ -19,6 +20,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.web.FilterChainProxy;
@@ -99,6 +102,28 @@ class ApiContractTest {
                             .getResponse();
                     var schema = operation.at("/responses/200/content/application~1json/schema");
                     contract.validate(route.path, json.readTree(response.getContentAsByteArray()), schema);
+                }))
+                .toList();
+    }
+
+    @TestFactory
+    List<DynamicTest> malformedJsonIsRejectedBeforeBusinessActions() {
+        return documented.entrySet().stream()
+                .filter(entry -> entry.getValue().has("requestBody"))
+                .map(entry -> DynamicTest.dynamicTest(entry.getKey().toString(), () -> {
+                    var route = entry.getKey();
+                    var operation = entry.getValue();
+                    assertThat(operation.path("responses").has("400")).isTrue();
+                    var bearer = credentials.get(
+                            Permission.valueOf(operation.path("x-permission").asString()));
+                    var path =
+                            route.path.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
+                    client.perform(request(HttpMethod.valueOf(route.verb), path)
+                                    .header("Authorization", bearer)
+                                    .header("Idempotency-Key", UUID.randomUUID().toString())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{"))
+                            .andExpect(status().isBadRequest());
                 }))
                 .toList();
     }
