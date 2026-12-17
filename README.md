@@ -66,8 +66,9 @@ secret `DEPLOY_SSH_KEY` of the GitHub environment `production`, which should req
 
 ## Architecture
 
-The code follows Domain-Driven Design with a hexagonal (ports and adapters) layout. Each package directly
-under `zone.ancap.mechamises` is a bounded context:
+The code follows Domain-Driven Design with a hexagonal (ports and adapters) layout. The only class directly
+under `zone.ancap.mechamises` is the Spring Boot entry point. The three top-level packages are layers.
+Within a layer the next package identifies one of these bounded contexts.
 
 | Context     | Responsibility                                                                        |
 |-------------|---------------------------------------------------------------------------------------|
@@ -79,20 +80,20 @@ under `zone.ancap.mechamises` is a bounded context:
 | `audit`     | The books on what every call to an outside service cost                               |
 | `admin`     | The operator's web interface                                                          |
 
-Inside a context, code lives in one of three layers:
+The layers have distinct responsibilities.
 
 - `domain`: the model and its rules, in plain Java without any framework
 - `application`: the use cases, which reach the outside world only through ports
-- `adapter`: everything that talks to the outside world
+- `infrastructure` contains inbound and outbound adapters and Spring configuration
 
-Four rules keep this honest, and a build fails when one is broken:
+The build enforces the package layout and these dependency rules.
 
 1. The domain depends only on the JDK and on itself.
 2. The domain of one context is never built on the domain of another.
-3. Use cases never call an adapter directly.
+3. Application code depends only on the JDK, application contracts and domain types.
 4. Contexts never depend on each other in a circle.
 
-The rules live in `src/test/java/zone/ancap/mechamises/architecture`. `HexagonalArchitectureTest` proves
+The rules live in `src/test/java/zone/ancap/architecture`. `HexagonalArchitectureTest` proves
 that each rule catches the mistake it exists for; `ArchitectureTest` applies the rules to the real code.
 
 ## Licence
