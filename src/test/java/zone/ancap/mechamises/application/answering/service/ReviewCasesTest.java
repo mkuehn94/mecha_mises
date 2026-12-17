@@ -33,7 +33,7 @@ class ReviewCasesTest implements Cases, Operations {
             this,
             () -> new AnsweringSettings(new Triage(1, 100), 100, 280, 2, Duration.ofHours(1)),
             () -> List.of(new Gauge("budget", BigDecimal.ZERO, BigDecimal.ONE, Optional.empty())),
-            sent::add,
+            (version, draft) -> sent.add(draft),
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     public RunPolicy current() {

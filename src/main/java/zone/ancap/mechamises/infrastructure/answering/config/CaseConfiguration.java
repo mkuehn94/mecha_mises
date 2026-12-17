@@ -8,6 +8,7 @@ import zone.ancap.mechamises.application.answering.port.in.*;
 import zone.ancap.mechamises.application.answering.port.out.*;
 import zone.ancap.mechamises.application.answering.service.*;
 import zone.ancap.mechamises.domain.answering.Operator;
+import zone.ancap.mechamises.infrastructure.answering.adapter.out.LiveDelivery;
 
 @Configuration
 class CaseConfiguration {
@@ -25,8 +26,10 @@ class CaseConfiguration {
                 operations,
                 settings,
                 limits,
-                draft -> review.requestPublication(
-                        draft.id(), new Operator("automatic"), draft.version(), UUID.randomUUID(), false),
+                (version, draft) -> LiveDelivery.automatically(
+                        version,
+                        () -> review.requestPublication(
+                                draft.id(), new Operator("automatic"), draft.version(), UUID.randomUUID(), false)),
                 Clock.systemUTC());
     }
 

@@ -3,7 +3,7 @@ package zone.ancap.mechamises.application.answering.service;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.*;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 import zone.ancap.mechamises.application.answering.port.in.*;
 import zone.ancap.mechamises.application.answering.port.out.CaseReviewer;
@@ -18,7 +18,7 @@ public record ReviewCases(
         Operations operations,
         AnsweringSettings.Provider settings,
         LimitReport limits,
-        Consumer<Draft> publish,
+        BiConsumer<Long, Draft> publish,
         Clock clock) {
     public void act(Command command, String actor) {
         try (var session = AccountSession.use()) {
@@ -75,7 +75,7 @@ public record ReviewCases(
         Evaluation result = evaluate(running, policy);
         var draft = asDraft(running, result);
         finish(running, actor, result, draft);
-        if (automatic && draft != null && maySend(policy, mode, result)) publish.accept(draft);
+        if (automatic && draft != null && maySend(policy, mode, result)) publish.accept(mode.version(), draft);
     }
 
     private Evaluation evaluate(ReviewCase item, Policy policy) {
