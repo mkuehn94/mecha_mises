@@ -25,9 +25,9 @@ public class JdbiDrafts implements Drafts {
 
     private static final String SAVE = """
             INSERT INTO draft
-                (id, mention_id, text, written_at, status, reviewed_by, reviewed_at, expired_at, reply_id, posted_at)
+                (x_account_id, id, mention_id, text, written_at, status, reviewed_by, reviewed_at, expired_at, reply_id, posted_at)
             VALUES
-                (:id, :mention, :text, :writtenAt, :status, :reviewedBy, :reviewedAt, :expiredAt, :replyId, :postedAt)
+                ((SELECT account_id FROM current_bot), :id, :mention, :text, :writtenAt, :status, :reviewedBy, :reviewedAt, :expiredAt, :replyId, :postedAt)
             ON CONFLICT (id) DO UPDATE SET
                 status = excluded.status,
                 reviewed_by = excluded.reviewed_by,
@@ -35,6 +35,7 @@ public class JdbiDrafts implements Drafts {
                 expired_at = excluded.expired_at,
                 reply_id = excluded.reply_id,
                 posted_at = excluded.posted_at
+                WHERE draft.x_account_id = excluded.x_account_id
             """;
 
     private final Jdbi jdbi;
@@ -55,14 +56,16 @@ public class JdbiDrafts implements Drafts {
             bindReview(update, reviewOf(draft.status()));
             bindExpiry(update, draft.status());
             bindReply(update, draft.status());
-            update.execute();
+            if (update.execute() != 1) {
+                throw new IllegalStateException("Draft belongs to another account");
+            }
             saveSources(handle, draft);
         });
     }
 
     @Override
     public Optional<Draft> find(DraftId id) {
-        return jdbi.withHandle(handle -> handle.createQuery("SELECT * FROM draft WHERE id = :id")
+        return jdbi.withHandle(handle -> handle.createQuery("SELECT * FROM active_draft WHERE id = :id")
                 .bind("id", id.value().toString())
                 .map((row, context) -> toDraft(row, handle))
                 .findOne());
@@ -71,7 +74,7 @@ public class JdbiDrafts implements Drafts {
     @Override
     public List<Draft> open() {
         return jdbi.withHandle(handle -> handle.createQuery(
-                        "SELECT * FROM draft WHERE status IN ('pending', 'approved') ORDER BY written_at")
+                        "SELECT * FROM active_draft WHERE status IN ('pending', 'approved') ORDER BY written_at")
                 .map((row, context) -> toDraft(row, handle))
                 .list());
     }
@@ -79,7 +82,7 @@ public class JdbiDrafts implements Drafts {
     @Override
     public List<Draft> finished(int most) {
         return jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT * FROM draft WHERE status IN ('posted', 'denied', 'expired')
+                        SELECT * FROM active_draft WHERE status IN ('posted', 'denied', 'expired')
                         ORDER BY COALESCE(posted_at, expired_at, reviewed_at) DESC LIMIT :most
                         """)
                 .bind("most", most)
@@ -90,7 +93,7 @@ public class JdbiDrafts implements Drafts {
     @Override
     public boolean existsFor(PostId mention) {
         return jdbi.withHandle(
-                handle -> handle.createQuery("SELECT EXISTS (SELECT 1 FROM draft WHERE mention_id = :mention)")
+                handle -> handle.createQuery("SELECT EXISTS (SELECT 1 FROM active_draft WHERE mention_id = :mention)")
                         .bind("mention", mention.value())
                         .mapTo(Boolean.class)
                         .one());

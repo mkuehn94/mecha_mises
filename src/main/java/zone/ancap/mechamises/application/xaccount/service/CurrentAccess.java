@@ -23,11 +23,13 @@ public class CurrentAccess {
      * once.
      */
     public synchronized String token() {
-        XTokens tokens = connections.tokens().orElseThrow(NotConnectedException::new);
-        if (tokens.needRenewal(clock.instant())) {
-            tokens = signIn.renew(tokens.refreshToken());
-            connections.replaceTokens(tokens);
+        try (var session = AccountSession.use()) {
+            XTokens tokens = connections.tokens().orElseThrow(NotConnectedException::new);
+            if (tokens.needRenewal(clock.instant())) {
+                tokens = signIn.renew(tokens.refreshToken());
+                connections.replaceTokens(tokens);
+            }
+            return tokens.accessToken();
         }
-        return tokens.accessToken();
     }
 }

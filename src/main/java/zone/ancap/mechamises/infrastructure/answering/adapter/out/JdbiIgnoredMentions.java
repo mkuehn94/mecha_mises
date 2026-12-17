@@ -13,8 +13,8 @@ import zone.ancap.mechamises.domain.answering.PostId;
 public class JdbiIgnoredMentions implements IgnoredMentions {
 
     private static final String SAVE = """
-            INSERT INTO ignored_mention (mention_id, author_id, reason, detail, ignored_at)
-            VALUES (:mention, :author, :reason, :detail, :ignoredAt)
+            INSERT INTO ignored_mention (x_account_id, mention_id, author_id, reason, detail, ignored_at)
+            VALUES ((SELECT account_id FROM current_bot), :mention, :author, :reason, :detail, :ignoredAt)
             """;
 
     private final Jdbi jdbi;
@@ -37,7 +37,7 @@ public class JdbiIgnoredMentions implements IgnoredMentions {
     @Override
     public List<IgnoredMention> recent(int most) {
         return jdbi.withHandle(handle -> handle.createQuery(
-                        "SELECT * FROM ignored_mention ORDER BY ignored_at DESC LIMIT :most")
+                        "SELECT * FROM active_ignored_mention ORDER BY ignored_at DESC LIMIT :most")
                 .bind("most", most)
                 .map((row, context) -> new IgnoredMention(
                         new PostId(row.getString("mention_id")),
@@ -51,7 +51,7 @@ public class JdbiIgnoredMentions implements IgnoredMentions {
     @Override
     public boolean contains(PostId mention) {
         return jdbi.withHandle(handle -> handle.createQuery(
-                        "SELECT EXISTS (SELECT 1 FROM ignored_mention WHERE mention_id = :mention)")
+                        "SELECT EXISTS (SELECT 1 FROM active_ignored_mention WHERE mention_id = :mention)")
                 .bind("mention", mention.value())
                 .mapTo(Boolean.class)
                 .one());

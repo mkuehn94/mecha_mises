@@ -4,6 +4,7 @@ import zone.ancap.mechamises.application.answering.port.out.Inbox;
 import zone.ancap.mechamises.application.answering.port.out.Literature;
 import zone.ancap.mechamises.application.answering.port.out.MentionSource;
 import zone.ancap.mechamises.application.answering.port.out.ReadingAllowance;
+import zone.ancap.mechamises.application.xaccount.service.AccountSession;
 
 /**
  * Use case: one round of looking for new mentions and handling them.
@@ -38,14 +39,16 @@ public class AnswerMentions {
      * @throws ServiceUnavailableException if an outside service is down; the next round continues where this one stopped
      */
     public void run() {
-        if (!source.isConnected()) {
-            return;
-        }
-        literature.checkAvailable();
-        handleWaitingMentions();
-        if (allowance.mayRead()) {
-            inbox.addAll(source.newerThan(inbox.newest()));
+        try (var session = AccountSession.use()) {
+            if (!source.isConnected()) {
+                return;
+            }
+            literature.checkAvailable();
             handleWaitingMentions();
+            if (allowance.mayRead()) {
+                inbox.addAll(source.newerThan(inbox.newest()));
+                handleWaitingMentions();
+            }
         }
     }
 

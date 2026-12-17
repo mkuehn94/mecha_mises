@@ -103,7 +103,7 @@ public class LimitCheck implements DraftAllowance, ReadingAllowance, LimitReport
     }
 
     private static int draftsSince(Handle handle, Instant start) {
-        return handle.createQuery("SELECT COUNT(*) FROM draft WHERE written_at >= :start")
+        return handle.createQuery("SELECT COUNT(*) FROM active_draft WHERE written_at >= :start")
                 .bind("start", start.toEpochMilli())
                 .mapTo(Integer.class)
                 .one();
@@ -111,9 +111,9 @@ public class LimitCheck implements DraftAllowance, ReadingAllowance, LimitReport
 
     private static int paidMentionsSince(Handle handle, Instant start, AuthorId author) {
         return handle.createQuery("""
-                        SELECT (SELECT COUNT(*) FROM draft JOIN mention ON mention.id = draft.mention_id
+                        SELECT (SELECT COUNT(*) FROM active_draft draft JOIN active_mention mention ON mention.id = draft.mention_id
                                 WHERE mention.author_id = :author AND draft.written_at >= :start)
-                             + (SELECT COUNT(*) FROM ignored_mention
+                             + (SELECT COUNT(*) FROM active_ignored_mention
                                 WHERE author_id = :author AND ignored_at >= :start AND reason IN (<reasons>))
                         """)
                 .bind("author", author.value())
@@ -125,7 +125,7 @@ public class LimitCheck implements DraftAllowance, ReadingAllowance, LimitReport
 
     private static Optional<Instant> lastDraftFor(Handle handle, AuthorId author) {
         return handle.createQuery("""
-                        SELECT draft.written_at FROM draft JOIN mention ON mention.id = draft.mention_id
+                        SELECT draft.written_at FROM active_draft draft JOIN active_mention mention ON mention.id = draft.mention_id
                         WHERE mention.author_id = :author ORDER BY draft.written_at DESC LIMIT 1
                         """)
                 .bind("author", author.value())
@@ -135,7 +135,7 @@ public class LimitCheck implements DraftAllowance, ReadingAllowance, LimitReport
     }
 
     private static int pendingDrafts(Handle handle) {
-        return handle.createQuery("SELECT COUNT(*) FROM draft WHERE status = 'pending'")
+        return handle.createQuery("SELECT COUNT(*) FROM active_draft WHERE status = 'pending'")
                 .mapTo(Integer.class)
                 .one();
     }

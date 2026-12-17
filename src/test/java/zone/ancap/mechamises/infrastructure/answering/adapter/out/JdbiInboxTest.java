@@ -107,6 +107,32 @@ class JdbiInboxTest {
         assertThat(inbox.waiting()).extracting(mention -> mention.id().value()).containsExactly("3");
     }
 
+    @Test
+    void isolatesTheSamePostAcrossConnections() {
+        var drafts = new JdbiDrafts(jdbi);
+        var original = mention("1001", Optional.empty());
+        var draft = Draft.write(new DraftId(UUID.randomUUID()), original.id(), new ReplyText("First."), List.of(), NOW);
+        connect("101");
+        inbox.addAll(List.of(original));
+        drafts.save(draft);
+        connect("102");
+        assertThat(inbox.newest()).isEmpty();
+        assertThat(drafts.find(draft.id())).isEmpty();
+        assertThat(drafts.open()).isEmpty();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> drafts.save(draft))
+                .isInstanceOf(IllegalStateException.class);
+        inbox.addAll(List.of(original));
+        assertThat(inbox.waiting()).containsExactly(original);
+        connect("101");
+        assertThat(inbox.waiting()).isEmpty();
+        assertThat(drafts.find(draft.id())).contains(draft);
+    }
+
+    private void connect(String account) {
+        jdbi.useHandle(h ->
+                h.execute("INSERT OR REPLACE INTO x_connection VALUES (1, ?, 'bot', 'token', 'token', 2, 1)", account));
+    }
+
     private static Mention mention(String id, Optional<ParentPost> parent) {
         return new Mention(new PostId(id), AUTHOR, new PostText("Größe?"), Language.GERMAN, parent, true);
     }

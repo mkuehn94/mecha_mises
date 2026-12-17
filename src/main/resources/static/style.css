@@ -1,163 +1,135 @@
 :root {
     color-scheme: light dark;
-    --line: light-dark(#d8d8d8, #444);
-    --quiet: light-dark(#5c5c5c, #a8a8a8);
-    --surface: light-dark(#f5f5f5, #262626);
-    --accent: light-dark(#8a6100, #f2c14e);
+    --canvas: light-dark(#f4f6fb, #0d1526);
+    --card: light-dark(#fff, #151f34);
+    --surface: light-dark(#edf2fc, #202f4a);
+    --ink: light-dark(#172648, #eef4ff);
+    --quiet: light-dark(#526481, #b0c1db);
+    --line: light-dark(#dce3f0, #35455f);
+    --accent: light-dark(#244ec2, #98beff);
+    --warning: light-dark(#9e481b, #ffbe88);
+    --error: light-dark(#b51a36, #ffa1aa);
+    --space: clamp(1rem, 3vw, 2rem);
     font: 1rem/1.5 system-ui, sans-serif;
+    color: var(--ink);
+    background-color: var(--canvas);
+    font-variant-numeric: tabular-nums;
 }
-
-body {
-    margin: 0;
-}
-
+:root[data-theme=day] { color-scheme: light }
+:root[data-theme=night] { color-scheme: dark }
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+body { overflow-wrap: anywhere }
+body.admin { display: grid; grid-template-columns: 15rem minmax(0, 1fr) }
 header {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1.5rem;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--line);
+    flex-direction: column;
+    padding: 1.25rem;
+    background: var(--card);
+    border-right: 1px solid var(--line);
+    gap: 1rem;
 }
-
-nav {
-    display: flex;
-    flex-wrap: wrap;
-    flex: 1;
-    gap: 0.25rem 1rem;
-}
-
-nav a[aria-current] {
-    font-weight: bold;
+.admin > header { height: 100dvh; position: sticky; top: 0; overflow-y: auto }
+.brand { display: flex; align-items: center; gap: .7rem; font-size: 1.17rem; letter-spacing: -.04em }
+.brand svg { color: var(--accent) }
+nav { display: grid; gap: .1rem; margin-bottom: auto }
+nav a {
+    padding: .52rem .9rem;
+    font-weight: 550;
+    color: var(--quiet);
+    border-radius: .55rem;
     text-decoration: none;
 }
-
+nav a:hover, nav a[aria-current] { background: var(--surface); color: var(--accent) }
+nav a[aria-current] { box-shadow: inset 3px 0 var(--accent) }
+.themes { display: flex; flex-wrap: wrap; border: 1px solid var(--line); padding: .2rem; border-radius: .7rem }
+.themes button {
+    flex: 1;
+    font-size: .82rem;
+    padding: .42rem .2rem;
+    border: 0;
+    color: var(--quiet);
+}
+.themes [aria-pressed=true] { color: var(--accent); background: var(--surface) }
+.themes small { color: var(--error) }
+header form:last-child button { width: 100% }
 main {
-    max-width: 42rem;
-    margin: 1.5rem auto 3rem;
-    padding: 0 1rem;
-}
-
-a {
-    color: var(--accent);
-}
-
-label,
-input,
-textarea,
-button {
-    display: block;
-    font: inherit;
-}
-
-input {
+    padding: var(--space);
     width: 100%;
-    max-width: 20rem;
-    box-sizing: border-box;
-    margin-bottom: 1rem;
-    padding: 0.5rem;
+    max-width: 90rem;
+    margin: 0 auto;
+    min-width: 0;
 }
-
-textarea {
-    width: 100%;
-    box-sizing: border-box;
-    margin-bottom: 0.5rem;
-    padding: 0.5rem;
-    resize: vertical;
-}
-
-details {
-    margin-bottom: 1rem;
-}
-
-button {
-    padding: 0.5rem 1rem;
-    cursor: pointer;
-}
-
-button.primary {
-    font-weight: bold;
-}
-
-textarea ~ button {
-    margin-top: 1rem;
-}
-
-article {
-    margin-bottom: 1.5rem;
-    padding: 1rem;
+h1 { font-size: clamp(1.7rem, 3vw, 2.15rem); letter-spacing: -.045em; margin-bottom: 1rem }
+h2 { font-size: 1.12rem; letter-spacing: -.025em; margin-bottom: .85rem }
+p { margin-bottom: .85rem }
+a { color: var(--accent); text-underline-offset: .2rem }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+section, article, .signin main, main > form {
+    padding: clamp(1rem, 2vw, 1.5rem);
+    background: var(--card);
     border: 1px solid var(--line);
-    border-radius: 0.5rem;
-    overflow-wrap: anywhere;
-}
-
-article > :first-child {
-    margin-top: 0;
-}
-
-blockquote,
-.reply,
-.passage {
-    margin: 0 0 1rem;
-    white-space: pre-line;
-}
-
-blockquote {
-    padding-left: 0.75rem;
-    border-left: 3px solid var(--line);
-}
-
-.parent {
-    color: var(--quiet);
-}
-
-.reply {
-    padding: 0.75rem;
-    border-radius: 0.5rem;
-    background: var(--surface);
-    font-size: 1.125rem;
-}
-
-.label,
-.note {
-    margin: 0 0 0.25rem;
-    color: var(--quiet);
-    font-size: 0.875rem;
-}
-
-.note {
+    border-radius: .95rem;
     margin-bottom: 1rem;
+    min-width: 0;
+    box-shadow: 0 .25rem .65rem #12235004;
 }
-
-.actions {
-    display: flex;
-    gap: 1rem;
-    margin-top: 1rem;
+article > :first-child { margin-top: 0 }
+label { display: block; font-size: .9rem; font-weight: 600; margin-bottom: .25rem }
+input, textarea, select, button, .button {
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: inherit;
+    border-radius: .55rem;
+    font: inherit;
+    padding: .56rem .8rem;
+    max-width: 100%;
 }
-
-table {
-    border-collapse: collapse;
-}
-
-th,
-td {
-    padding: 0.25rem 1.5rem 0.25rem 0;
-    text-align: left;
-    font-weight: normal;
-}
-
-.error {
-    color: light-dark(#b00020, #ff8a80);
-}
-
-/* On a phone, the menu gets a line of its own below the name and the logout button. */
-@media (max-width: 40rem) {
-    header {
-        justify-content: space-between;
+input, textarea, select { margin-bottom: 1rem; display: block }
+input:not([type=checkbox]):not([type=radio]), select { width: min(100%, 28rem) }
+textarea { width: 100%; resize: vertical }
+button, .button, summary { cursor: pointer; font-weight: 600 }
+button, .button { display: inline-block; font-size: .9rem; text-decoration: none; color: var(--accent) }
+button:hover, .button:hover { border-color: var(--accent) }
+button.primary, .signin button { color: var(--card); background: var(--accent) }
+.signin { min-height: 100vh; display: grid; place-content: center; gap: 1.5rem; padding: 1rem }
+.signin > header { background: transparent; padding: 0; align-items: center; border: 0 }
+.signin main { width: min(24rem, 100%); min-width: min(22rem, 90vw); padding: 1.75rem }
+.signin form { padding: 0; margin: 0; border: none; box-shadow: none }
+.signin button { width: 100%; margin-top: .5rem; padding: .75rem }
+details { margin-bottom: 1rem }
+summary { color: var(--accent) }
+blockquote, .reply, .passage { margin: 0 0 1rem; white-space: pre-line }
+blockquote { padding-left: .75rem; border-left: 3px solid var(--line) }
+.parent, .label, .note, small { color: var(--quiet) }
+.reply { padding: 1rem; border-radius: .6rem; background: var(--surface); font-size: 1.08rem }
+.label, .note { margin: 0 0 .5rem; font-size: .87rem }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-top: 1rem }
+table { border-collapse: collapse; width: 100%; font-size: .9rem }
+th, td { padding: .55rem .5rem; text-align: left; font-weight: normal; border-bottom: 1px solid var(--line) }
+thead th { font-weight: 600; color: var(--quiet) }
+.error, [role=alert] { color: var(--error) }
+[role=status] { padding: .8rem 1rem; background: var(--surface); border-radius: .55rem }
+@media (max-width: 58rem) {
+    body.admin { display: block }
+    .admin > header {
+        flex-flow: row wrap;
+        height: auto;
+        position: static;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+        border-right: 0;
+        padding: 1rem;
+        gap: .75rem;
     }
-
-    nav {
-        order: 1;
-        flex-basis: 100%;
-    }
+    nav { order: 2; display: flex; flex-wrap: wrap; width: 100% }
+    nav a { font-size: .85rem; padding: .4rem .5rem }
+    .brand { margin-right: auto }
+    .themes { min-width: 11rem }
+}
+@media (max-width: 32rem) {
+    .admin .brand { width: 100% }
+    .themes { margin-right: auto }
+    table { display: block; overflow-x: auto }
+    th,td { min-width: 5rem }
 }
