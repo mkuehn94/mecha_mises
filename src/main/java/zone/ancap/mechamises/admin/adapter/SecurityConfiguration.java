@@ -13,6 +13,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.savedrequest.DefaultSavedRequest;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import zone.ancap.mechamises.admin.application.Accounts;
 import zone.ancap.mechamises.admin.application.LoginThrottle;
 
@@ -42,9 +44,16 @@ class SecurityConfiguration {
 
     /** Forgives earlier wrong passwords, then shows the page the operator wanted to see. */
     private static AuthenticationSuccessHandler clearing(LoginThrottle throttle) {
+        var cache = new HttpSessionRequestCache();
         var showPage = new SavedRequestAwareAuthenticationSuccessHandler();
+        showPage.setRequestCache(cache);
         return (request, response, login) -> {
             throttle.succeeded(LoginThrottleFilter.clientOf(request));
+            // A new GET on the error page has no original error attributes and would show status 999.
+            if (cache.getRequest(request, response) instanceof DefaultSavedRequest saved
+                    && saved.getRequestURI().equals(request.getContextPath() + "/error")) {
+                cache.removeRequest(request, response);
+            }
             showPage.onAuthenticationSuccess(request, response, login);
         };
     }
