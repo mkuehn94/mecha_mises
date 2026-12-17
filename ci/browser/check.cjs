@@ -127,6 +127,12 @@ async function exercise(browser, base, locale, js, width) {
     try {
         if (js) await page.clock.install();
         await page.goto(base + 'login');
+        assert.ok(await page.locator('.login-art').evaluate(img => img.naturalWidth > 0));
+        const art = await page.locator('.login-art').boundingBox();
+        const form = await page.locator('main').boundingBox();
+        assert.ok(art.x + art.width <= form.x + 1 || art.y + art.height <= form.y + 1);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        await page.screenshot({path: path.join(reports, 'login-' + label + '.png')});
         await page.fill('#username', 'browser');
         await page.fill('#password', password);
         await page.locator('button[type=submit]').click();

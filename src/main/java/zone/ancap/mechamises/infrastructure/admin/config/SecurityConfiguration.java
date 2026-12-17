@@ -75,7 +75,7 @@ public class SecurityConfiguration {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, LoginThrottle throttle) throws Exception {
         return http.authorizeHttpRequests(
-                        requests -> requests.requestMatchers("/login", "/style.css", "/actuator/health")
+                        requests -> requests.requestMatchers("/login", "/mises.webp", "/style.css", "/actuator/health")
                                 .permitAll()
                                 .anyRequest()
                                 .authenticated())
