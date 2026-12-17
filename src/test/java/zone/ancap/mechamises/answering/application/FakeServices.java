@@ -3,7 +3,9 @@ package zone.ancap.mechamises.answering.application;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import zone.ancap.mechamises.answering.domain.AuthorId;
 import zone.ancap.mechamises.answering.domain.Draft;
@@ -22,7 +24,8 @@ class FakeServices
                 ReplyWriter,
                 DraftAllowance,
                 Drafts,
-                IgnoredMentions {
+                IgnoredMentions,
+                FailedTries {
 
     final List<String> paidCalls = new ArrayList<>();
     final List<Draft> drafts = new ArrayList<>();
@@ -32,6 +35,10 @@ class FakeServices
     final List<String> problemsReported = new ArrayList<>();
     final Deque<String> textsToWrite = new ArrayDeque<>();
 
+    final Map<PostId, Integer> failedTries = new HashMap<>();
+
+    boolean wikiIsDown;
+    boolean modelIsDown;
     boolean serious = true;
     boolean sourcesAnswerTheQuestion = true;
     Optional<String> limitReached = Optional.empty();
@@ -47,8 +54,18 @@ class FakeServices
 
     @Override
     public String searchTermsFor(Question question) {
+        if (modelIsDown) {
+            throw new ServiceUnavailableException("model", null);
+        }
         paidCalls.add("find search terms");
         return "taxation theft";
+    }
+
+    @Override
+    public void checkAvailable() {
+        if (wikiIsDown) {
+            throw new ServiceUnavailableException("wiki", null);
+        }
     }
 
     @Override
@@ -75,6 +92,11 @@ class FakeServices
     @Override
     public Optional<String> limitReachedFor(AuthorId author) {
         return limitReached;
+    }
+
+    @Override
+    public int add(PostId mention) {
+        return failedTries.merge(mention, 1, Integer::sum);
     }
 
     @Override

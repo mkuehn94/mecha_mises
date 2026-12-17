@@ -16,6 +16,15 @@ class TriageTest {
             Optional.of(new ParentPost(new PostId("1000"), new PostText("Rent control works.")));
 
     @Test
+    void ignoresAQuestionThatXTaggedTheBotOnByItself() {
+        Mention question = mention("@mecha_mises is tax theft?", PARENT);
+        Mention taggedByX = new Mention(
+                question.id(), question.author(), question.text(), question.language(), question.parent(), false);
+
+        assertThat(TRIAGE.assess(taggedByX)).isEqualTo(new Ignore(IgnoreReason.NOT_ADDRESSED));
+    }
+
+    @Test
     void answersAnOrdinaryQuestion() {
         assertThat(TRIAGE.assess(mention("@mecha_mises is tax theft?", NO_PARENT)))
                 .isEqualTo(new WorthAnswering());
@@ -45,6 +54,6 @@ class TriageTest {
     }
 
     private static Mention mention(String text, Optional<ParentPost> parent) {
-        return new Mention(new PostId("1001"), new AuthorId("42"), new PostText(text), Language.ENGLISH, parent);
+        return new Mention(new PostId("1001"), new AuthorId("42"), new PostText(text), Language.ENGLISH, parent, true);
     }
 }

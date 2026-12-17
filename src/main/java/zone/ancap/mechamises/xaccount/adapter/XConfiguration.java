@@ -27,7 +27,7 @@ class XConfiguration {
 
     @Bean
     ConnectAccount connectAccount(XSignIn signIn, Connections connections) {
-        return new ConnectAccount(signIn, connections);
+        return new ConnectAccount(signIn, connections, Clock.systemUTC());
     }
 
     @Bean

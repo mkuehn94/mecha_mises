@@ -1,0 +1,108 @@
+package zone.ancap.mechamises.answering.adapter;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Clock;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.jdbi.v3.core.Handle;
+import org.jdbi.v3.core.Jdbi;
+import zone.ancap.mechamises.answering.application.FailedTries;
+import zone.ancap.mechamises.answering.application.Inbox;
+import zone.ancap.mechamises.answering.domain.AuthorId;
+import zone.ancap.mechamises.answering.domain.Language;
+import zone.ancap.mechamises.answering.domain.Mention;
+import zone.ancap.mechamises.answering.domain.ParentPost;
+import zone.ancap.mechamises.answering.domain.PostId;
+import zone.ancap.mechamises.answering.domain.PostText;
+
+/** Stores the mentions that were read in the database. */
+class JdbiInbox implements Inbox, FailedTries {
+
+    private static final String ADD = """
+            INSERT INTO mention (id, author_id, text, language, parent_id, parent_text, addresses_bot, received_at)
+            VALUES (:id, :author, :text, :language, :parentId, :parentText, :addressesBot, :receivedAt)
+            ON CONFLICT (id) DO NOTHING
+            """;
+
+    private static final String WAITING = """
+            SELECT * FROM mention
+            WHERE id NOT IN (SELECT mention_id FROM draft)
+              AND id NOT IN (SELECT mention_id FROM ignored_mention)
+            ORDER BY CAST(id AS INTEGER)
+            """;
+
+    private final Jdbi jdbi;
+    private final Clock clock;
+
+    JdbiInbox(Jdbi jdbi, Clock clock) {
+        this.jdbi = jdbi;
+        this.clock = clock;
+    }
+
+    /** Adds all mentions or none, so that a crash halfway cannot make the bot overlook the rest. */
+    @Override
+    public void addAll(Collection<Mention> mentions) {
+        jdbi.useTransaction(handle -> mentions.forEach(mention -> add(handle, mention)));
+    }
+
+    private void add(Handle handle, Mention mention) {
+        handle.createUpdate(ADD)
+                .bind("id", mention.id().value())
+                .bind("author", mention.author().value())
+                .bind("text", mention.text().value())
+                .bind("language", mention.language().name())
+                .bind(
+                        "parentId",
+                        mention.parent().map(parent -> parent.id().value()).orElse(null))
+                .bind(
+                        "parentText",
+                        mention.parent().map(parent -> parent.text().value()).orElse(null))
+                .bind("addressesBot", mention.addressesBot())
+                .bind("receivedAt", clock.millis())
+                .execute();
+    }
+
+    /** Post ids are numbers that grow over time. As text, 999 would come after 1000. */
+    @Override
+    public Optional<PostId> newest() {
+        return jdbi.withHandle(
+                handle -> handle.createQuery("SELECT id FROM mention ORDER BY CAST(id AS INTEGER) DESC LIMIT 1")
+                        .map((row, context) -> new PostId(row.getString("id")))
+                        .findOne());
+    }
+
+    @Override
+    public List<Mention> waiting() {
+        return jdbi.withHandle(handle -> handle.createQuery(WAITING)
+                .map((row, context) -> toMention(row))
+                .list());
+    }
+
+    @Override
+    public int add(PostId mention) {
+        return jdbi.withHandle(handle -> handle.createQuery(
+                        "UPDATE mention SET failed_tries = failed_tries + 1 WHERE id = :id RETURNING failed_tries")
+                .bind("id", mention.value())
+                .mapTo(Integer.class)
+                .one());
+    }
+
+    private static Mention toMention(ResultSet row) throws SQLException {
+        return new Mention(
+                new PostId(row.getString("id")),
+                new AuthorId(row.getString("author_id")),
+                new PostText(row.getString("text")),
+                Language.valueOf(row.getString("language")),
+                toParent(row),
+                row.getBoolean("addresses_bot"));
+    }
+
+    private static Optional<ParentPost> toParent(ResultSet row) throws SQLException {
+        String id = row.getString("parent_id");
+        return id == null
+                ? Optional.empty()
+                : Optional.of(new ParentPost(new PostId(id), new PostText(row.getString("parent_text"))));
+    }
+}

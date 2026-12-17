@@ -1,6 +1,7 @@
 package zone.ancap.mechamises.answering.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
@@ -43,6 +44,19 @@ class WikiLiteratureTest {
     }
 
     @Test
+    void noticesThatOneOfTheWikisIsDown() {
+        FindPassages working = new FindPassages(wikiWithOnePage("a", "b", "c"), 3, Set.of());
+        FindPassages broken = new FindPassages(new BrokenWiki(), 3, Set.of());
+
+        assertThatCode(new WikiLiterature(Map.of(Language.GERMAN, working))::checkAvailable)
+                .doesNotThrowAnyException();
+        assertThatThrownBy(
+                        new WikiLiterature(Map.of(Language.GERMAN, working, Language.ENGLISH, broken))::checkAvailable)
+                .isInstanceOf(ServiceUnavailableException.class)
+                .hasMessage("Unavailable: wiki (ENGLISH)");
+    }
+
+    @Test
     void namesOnlyThePageForItsIntroduction() {
         WikiLiterature literature = new WikiLiterature(
                 Map.of(Language.ENGLISH, new FindPassages(wikiWithOnePage("Minimum wage", "", "x"), 3, Set.of())));
@@ -54,6 +68,9 @@ class WikiLiteratureTest {
 
     private static Wiki wikiWithOnePage(String title, String heading, String text) {
         return new Wiki() {
+            @Override
+            public void checkAvailable() {}
+
             @Override
             public List<SearchHit> search(String searchTerms, int maxHits) {
                 return List.of(new SearchHit("page.md", title, heading, "a snippet"));
@@ -67,6 +84,11 @@ class WikiLiteratureTest {
     }
 
     private static class BrokenWiki implements Wiki {
+
+        @Override
+        public void checkAvailable() {
+            throw new WikiUnavailableException("down");
+        }
 
         @Override
         public List<SearchHit> search(String searchTerms, int maxHits) {

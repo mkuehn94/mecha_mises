@@ -21,7 +21,7 @@ public class MentionScreening {
     Optional<Rejection> screen(Mention mention, AnsweringSettings settings) {
         Assessment assessment = settings.triage().assess(mention);
         if (assessment instanceof Assessment.Ignore(IgnoreReason reason)) {
-            return Optional.of(new Rejection(reason, "The mention contains no words"));
+            return Optional.of(new Rejection(reason, explain(reason)));
         }
         Optional<String> limitReached = allowance.limitReachedFor(mention.author());
         if (limitReached.isPresent()) {
@@ -31,6 +31,12 @@ public class MentionScreening {
             return takeCloserLook(Question.from(mention, settings.openingLength()));
         }
         return Optional.empty();
+    }
+
+    private static String explain(IgnoreReason reason) {
+        return reason == IgnoreReason.NOT_ADDRESSED
+                ? "X added the tag by itself, the author did not type it"
+                : "The mention contains no words";
     }
 
     private Optional<Rejection> takeCloserLook(Question opening) {

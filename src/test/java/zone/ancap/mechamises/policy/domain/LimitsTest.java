@@ -37,9 +37,9 @@ class LimitsTest {
     }
 
     @Test
-    void stopsAtTheDailyNumberOfDraftsForOneAuthor() {
+    void stopsAtTheDailyNumberOfPaidMentionsByOneAuthor() {
         assertThat(LIMITS.reachedBy(new Usage(0, 3, 3, NEVER, 0, NOTHING, NOTHING), NOW))
-                .contains(Limit.DRAFTS_PER_AUTHOR_PER_DAY);
+                .contains(Limit.PAID_MENTIONS_PER_AUTHOR_PER_DAY);
     }
 
     @Test

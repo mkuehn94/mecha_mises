@@ -1,6 +1,7 @@
 package zone.ancap.mechamises.knowledge.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
@@ -88,6 +89,14 @@ class McpWikiTest {
     @Test
     void reportsAWrongKey() {
         assertUnavailable(new McpWiki(server.url(), "wrong-key", TIMEOUT));
+    }
+
+    @Test
+    void checksWhetherTheWikiIsThereWithoutSearching() {
+        assertThatCode(wiki::checkAvailable).doesNotThrowAnyException();
+
+        server.close();
+        assertThatThrownBy(wiki::checkAvailable).isInstanceOf(WikiUnavailableException.class);
     }
 
     @Test

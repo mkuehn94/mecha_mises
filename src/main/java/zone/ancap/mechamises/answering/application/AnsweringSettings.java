@@ -1,5 +1,6 @@
 package zone.ancap.mechamises.answering.application;
 
+import java.util.Map;
 import java.util.Objects;
 import zone.ancap.mechamises.answering.domain.Triage;
 
@@ -9,11 +10,20 @@ import zone.ancap.mechamises.answering.domain.Triage;
  * @param triage the rules for the first look; its maximum length is also the most the bot reads of any post
  * @param openingLength how many characters are enough to judge whether a suspicious mention is serious
  * @param maxReplyLength how many characters a reply may have
+ * @param mostTries after how many failed tries the bot gives up on a mention
  */
-public record AnsweringSettings(Triage triage, int openingLength, int maxReplyLength) {
+public record AnsweringSettings(Triage triage, int openingLength, int maxReplyLength, int mostTries) {
 
     public AnsweringSettings {
         Objects.requireNonNull(triage, "triage");
+    }
+
+    public static AnsweringSettings from(Map<AnsweringSetting, Integer> values) {
+        return new AnsweringSettings(
+                new Triage(values.get(AnsweringSetting.FEWEST_WORDS), values.get(AnsweringSetting.MOST_CHARACTERS)),
+                values.get(AnsweringSetting.OPENING_LENGTH),
+                values.get(AnsweringSetting.MAX_REPLY_LENGTH),
+                values.get(AnsweringSetting.MOST_TRIES));
     }
 
     /** Port: provides the settings in force right now, because the operator can change them at any time. */

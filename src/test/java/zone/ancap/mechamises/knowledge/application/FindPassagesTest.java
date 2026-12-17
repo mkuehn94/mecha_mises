@@ -79,6 +79,9 @@ class FindPassagesTest {
 
     private static class FakeWiki implements Wiki {
 
+        @Override
+        public void checkAvailable() {}
+
         private List<SearchHit> hits = List.of();
         private final List<String> pagesFetched = new ArrayList<>();
 

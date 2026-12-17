@@ -25,7 +25,7 @@ class CurrentAccessTest {
 
     @Test
     void usesTheStoredTokenWhileItIsValid() {
-        connections.connect(BOT, tokensValidFor(Duration.ofMinutes(6)));
+        connections.connect(BOT, tokensValidFor(Duration.ofMinutes(6)), NOW);
 
         assertThat(currentAccess.token()).isEqualTo("old access");
         assertThat(signIn.renewals).isZero();
@@ -33,7 +33,7 @@ class CurrentAccessTest {
 
     @Test
     void renewsATokenThatIsAboutToExpireAndStoresBothNewTokens() {
-        connections.connect(BOT, tokensValidFor(Duration.ofMinutes(5)));
+        connections.connect(BOT, tokensValidFor(Duration.ofMinutes(5)), NOW);
 
         assertThat(currentAccess.token()).isEqualTo("new access");
         assertThat(currentAccess.token()).isEqualTo("new access");

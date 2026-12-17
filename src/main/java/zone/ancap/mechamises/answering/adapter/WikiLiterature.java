@@ -20,14 +20,29 @@ public class WikiLiterature implements Literature {
     }
 
     @Override
+    public void checkAvailable() {
+        wikis.forEach((language, wiki) -> {
+            try {
+                wiki.checkAvailable();
+            } catch (WikiUnavailableException e) {
+                throw unavailable(language, e);
+            }
+        });
+    }
+
+    @Override
     public List<Source> find(String searchTerms, Language language) {
         try {
             return wikis.get(language).matching(searchTerms).stream()
                     .map(WikiLiterature::toSource)
                     .toList();
         } catch (WikiUnavailableException e) {
-            throw new ServiceUnavailableException("wiki (" + language + ")", e);
+            throw unavailable(language, e);
         }
+    }
+
+    private static ServiceUnavailableException unavailable(Language language, WikiUnavailableException cause) {
+        return new ServiceUnavailableException("wiki (" + language + ")", cause);
     }
 
     private static Source toSource(Passage passage) {

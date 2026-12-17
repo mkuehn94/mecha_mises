@@ -38,6 +38,15 @@ public class McpWiki implements Wiki {
     }
 
     @Override
+    public void checkAvailable() {
+        try (McpSyncClient client = connect()) {
+            client.ping();
+        } catch (RuntimeException e) {
+            throw new WikiUnavailableException("The wiki did not answer at " + url, e);
+        }
+    }
+
+    @Override
     public List<SearchHit> search(String searchTerms, int maxHits) {
         SearchReply reply = call("wiki_search", Map.of("query", searchTerms, "limit", maxHits), SearchReply.class);
         if (reply.hits().isEmpty() && reply.indexBuilding()) {

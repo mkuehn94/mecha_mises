@@ -13,6 +13,7 @@ import zone.ancap.mechamises.xaccount.domain.XTokens;
 class JdbiConnectionsTest {
 
     private static final Instant EXPIRY = Instant.parse("2026-12-17T12:00:00Z");
+    private static final Instant CONNECTED_AT = EXPIRY.minusSeconds(7200);
     private static final XAccount BOT = new XAccount("42", "mecha_mises");
     private static final XTokens TOKENS = new XTokens("secret-access", "secret-refresh", EXPIRY);
 
@@ -24,7 +25,7 @@ class JdbiConnectionsTest {
         assertThat(connections.account()).isEmpty();
         assertThat(connections.tokens()).isEmpty();
 
-        connections.connect(BOT, TOKENS);
+        connections.connect(BOT, TOKENS, CONNECTED_AT);
 
         assertThat(connections.account()).contains(BOT);
         assertThat(connections.tokens()).contains(TOKENS);
@@ -33,9 +34,9 @@ class JdbiConnectionsTest {
     @Test
     void holdsOnlyOneAccountAtATime() {
         XAccount other = new XAccount("43", "other");
-        connections.connect(BOT, TOKENS);
+        connections.connect(BOT, TOKENS, CONNECTED_AT);
 
-        connections.connect(other, TOKENS);
+        connections.connect(other, TOKENS, CONNECTED_AT);
 
         assertThat(connections.account()).contains(other);
     }
@@ -43,17 +44,18 @@ class JdbiConnectionsTest {
     @Test
     void replacesTheTokensOfTheConnectedAccount() {
         XTokens renewed = new XTokens("access 2", "refresh 2", EXPIRY.plusSeconds(7200));
-        connections.connect(BOT, TOKENS);
+        connections.connect(BOT, TOKENS, CONNECTED_AT);
 
         connections.replaceTokens(renewed);
 
         assertThat(connections.account()).contains(BOT);
         assertThat(connections.tokens()).contains(renewed);
+        assertThat(connections.connectedSince()).contains(CONNECTED_AT);
     }
 
     @Test
     void forgetsEverythingOnDisconnect() {
-        connections.connect(BOT, TOKENS);
+        connections.connect(BOT, TOKENS, CONNECTED_AT);
 
         connections.disconnect();
 
@@ -63,7 +65,7 @@ class JdbiConnectionsTest {
 
     @Test
     void storesTheTokensOnlyEncrypted() {
-        connections.connect(BOT, TOKENS);
+        connections.connect(BOT, TOKENS, CONNECTED_AT);
 
         String row = jdbi.withHandle(handle -> handle.createQuery("SELECT * FROM x_connection")
                 .mapToMap()
@@ -75,7 +77,7 @@ class JdbiConnectionsTest {
 
     @Test
     void cannotReadTheTokensWithAnotherKeyButStillKnowsTheAccount() {
-        connections.connect(BOT, TOKENS);
+        connections.connect(BOT, TOKENS, CONNECTED_AT);
 
         var withOtherKey = new JdbiConnections(jdbi, new TokenCipher("x".repeat(64)));
 

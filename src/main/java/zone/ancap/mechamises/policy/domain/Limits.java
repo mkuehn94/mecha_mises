@@ -14,7 +14,7 @@ import java.util.Optional;
 public record Limits(
         int draftsPerHour,
         int draftsPerDay,
-        int draftsPerAuthorPerDay,
+        int paidMentionsPerAuthorPerDay,
         Duration authorCooldown,
         int pendingDrafts,
         Usd dailyInferenceBudget,
@@ -23,7 +23,7 @@ public record Limits(
     public Limits {
         requireNotNegative(draftsPerHour, "draftsPerHour");
         requireNotNegative(draftsPerDay, "draftsPerDay");
-        requireNotNegative(draftsPerAuthorPerDay, "draftsPerAuthorPerDay");
+        requireNotNegative(paidMentionsPerAuthorPerDay, "paidMentionsPerAuthorPerDay");
         requireNotNegative(authorCooldown.toMillis(), "authorCooldown");
         requireNotNegative(pendingDrafts, "pendingDrafts");
         Objects.requireNonNull(dailyInferenceBudget, "dailyInferenceBudget");
@@ -41,7 +41,7 @@ public record Limits(
         return switch (limit) {
             case DRAFTS_PER_HOUR -> usage.draftsThisHour() >= draftsPerHour;
             case DRAFTS_PER_DAY -> usage.draftsToday() >= draftsPerDay;
-            case DRAFTS_PER_AUTHOR_PER_DAY -> usage.draftsForAuthorToday() >= draftsPerAuthorPerDay;
+            case PAID_MENTIONS_PER_AUTHOR_PER_DAY -> usage.paidMentionsByAuthorToday() >= paidMentionsPerAuthorPerDay;
             case AUTHOR_COOLDOWN -> isCoolingDown(usage, now);
             case PENDING_DRAFTS -> usage.pendingDrafts() >= pendingDrafts;
             case INFERENCE_BUDGET -> usage.inferenceSpentToday().isAtLeast(dailyInferenceBudget);

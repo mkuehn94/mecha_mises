@@ -4,7 +4,8 @@ A bot that answers libertarian questions on X: factual, to the point, grounded i
 literature, and posted only after a human has approved the reply.
 
 **Status:** early. The bot looks up sources in the wiki and writes replies with a language model. An operator can log
-in and connect its X account, but it does not read mentions or post yet.
+in and connect its X account. The bot then reads its mentions and drafts replies, but the drafts cannot be reviewed or
+posted yet.
 
 ## Requirements
 
@@ -39,6 +40,7 @@ which git ignores.
 | `INFERENCE_API_KEY`        |                | Key for the model service                           |
 | `MECHA_MISES_PUBLIC_URL`   | `https://ancap.zone/mecha_mises` | Public address. X sends the operator back to `/x/callback` below it |
 | `X_CLIENT_ID`, `X_CLIENT_SECRET` |          | The app's credentials from the developer console of X |
+| `POLLING_ENABLED`          | `true`         | Whether the bot looks for new mentions              |
 | `TOKEN_ENCRYPTION_KEY`     |                | Encrypts X's tokens in the database, at least 32 random characters |
 
 ## Architecture
@@ -53,7 +55,7 @@ under `zone.ancap.mechamises` is a bounded context:
 | `inference` | Asks a language model to produce text and reports the cost                            |
 | `xaccount`  | The bot's account on X: signing in and keeping the sign-in alive                        |
 | `policy`    | Limits, budgets, the system prompt and the rules the operator sets                    |
-| `audit`     | The record of every call to an outside service, and how long it is kept               |
+| `audit`     | The books on what every call to an outside service cost                               |
 | `admin`     | The operator's web interface                                                          |
 
 Inside a context, code lives in one of three layers:

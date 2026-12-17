@@ -4,6 +4,8 @@
 <@layout.page titleKey="home.title">
     <p><@spring.message "home.loggedInAs"/> <strong>${username}</strong></p>
 
+    <p><a href="<@spring.url "/settings"/>"><@spring.message "settings.title"/></a></p>
+
     <section>
         <h2><@spring.message "x.title"/></h2>
         <#if xResult??>

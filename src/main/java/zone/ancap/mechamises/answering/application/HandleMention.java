@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import zone.ancap.mechamises.answering.domain.Draft;
 import zone.ancap.mechamises.answering.domain.DraftId;
+import zone.ancap.mechamises.answering.domain.IgnoreReason;
 import zone.ancap.mechamises.answering.domain.IgnoredMention;
 import zone.ancap.mechamises.answering.domain.Mention;
 import zone.ancap.mechamises.answering.domain.PostId;
@@ -16,8 +17,8 @@ import zone.ancap.mechamises.answering.domain.ReplyText;
 /**
  * Use case: a mention came in. It ends either as a draft awaiting review or as an ignored mention with a reason.
  *
- * <p>If an outside service fails, the exception is passed on and nothing is stored, so the mention can be handled
- * again later.
+ * <p>If something fails, the exception is passed on and the mention can be handled again later. After too many failed
+ * tries it is ignored, so that it does not hold up the others.
  */
 public class HandleMention {
 
@@ -27,6 +28,7 @@ public class HandleMention {
     private final ReplyComposer composer;
     private final Drafts drafts;
     private final IgnoredMentions ignoredMentions;
+    private final FailedTries failedTries;
     private final AnsweringSettings.Provider settings;
     private final Clock clock;
 
@@ -35,12 +37,14 @@ public class HandleMention {
             ReplyComposer composer,
             Drafts drafts,
             IgnoredMentions ignoredMentions,
+            FailedTries failedTries,
             AnsweringSettings.Provider settings,
             Clock clock) {
         this.screening = screening;
         this.composer = composer;
         this.drafts = drafts;
         this.ignoredMentions = ignoredMentions;
+        this.failedTries = failedTries;
         this.settings = settings;
         this.clock = clock;
     }
@@ -50,11 +54,28 @@ public class HandleMention {
             return;
         }
         AnsweringSettings current = settings.current();
+        try {
+            screenAndAnswer(mention, current);
+        } catch (RuntimeException e) {
+            giveUpAfterTooManyTries(mention, current.mostTries(), e);
+            throw e;
+        }
+    }
+
+    private void screenAndAnswer(Mention mention, AnsweringSettings current) {
         Optional<Rejection> rejection = screening.screen(mention, current);
         if (rejection.isPresent()) {
             ignore(mention, rejection.get());
         } else {
             answer(mention, current);
+        }
+    }
+
+    private void giveUpAfterTooManyTries(Mention mention, int mostTries, RuntimeException problem) {
+        int tries = failedTries.add(mention.id());
+        if (tries >= mostTries) {
+            String detail = "Failed %d times. The last problem: %s".formatted(tries, problem.getMessage());
+            ignore(mention, new Rejection(IgnoreReason.GAVE_UP, detail));
         }
     }
 

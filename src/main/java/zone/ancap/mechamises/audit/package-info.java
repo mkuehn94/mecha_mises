@@ -1,2 +1,2 @@
-/** The record of every call to an outside service, with its outcome and cost, and how long that record is kept. */
+/** The books: what the bot spent, on what, and when. */
 package zone.ancap.mechamises.audit;

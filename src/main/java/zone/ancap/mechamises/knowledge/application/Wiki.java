@@ -8,6 +8,13 @@ import zone.ancap.mechamises.knowledge.domain.WikiPage;
 public interface Wiki {
 
     /**
+     * Makes sure that the wiki answers.
+     *
+     * @throws WikiUnavailableException if it does not
+     */
+    void checkAvailable();
+
+    /**
      * Returns the sections that match the search terms, best match first.
      *
      * @throws WikiUnavailableException if the wiki does not answer properly

@@ -19,14 +19,16 @@ class JdbiConnections implements Connections {
     }
 
     @Override
-    public void connect(XAccount account, XTokens tokens) {
+    public void connect(XAccount account, XTokens tokens, Instant at) {
         jdbi.useHandle(handle -> handle.createUpdate("""
                         INSERT OR REPLACE INTO x_connection
-                            (id, account_id, username, encrypted_access_token, encrypted_refresh_token, expires_at)
-                        VALUES (1, :accountId, :username, :accessToken, :refreshToken, :expiresAt)
+                            (id, account_id, username, encrypted_access_token, encrypted_refresh_token, expires_at,
+                             connected_at)
+                        VALUES (1, :accountId, :username, :accessToken, :refreshToken, :expiresAt, :connectedAt)
                         """)
                 .bind("accountId", account.id())
                 .bind("username", account.username())
+                .bind("connectedAt", at.toEpochMilli())
                 .bind("accessToken", cipher.encrypt(tokens.accessToken()))
                 .bind("refreshToken", cipher.encrypt(tokens.refreshToken()))
                 .bind("expiresAt", tokens.expiresAt().toEpochMilli())
@@ -57,6 +59,14 @@ class JdbiConnections implements Connections {
         return jdbi.withHandle(handle -> handle.createQuery("SELECT account_id, username FROM x_connection")
                 .map((row, context) -> new XAccount(row.getString("account_id"), row.getString("username")))
                 .findOne());
+    }
+
+    @Override
+    public Optional<Instant> connectedSince() {
+        return jdbi.withHandle(handle -> handle.createQuery("SELECT connected_at FROM x_connection")
+                .mapTo(Long.class)
+                .findOne()
+                .map(Instant::ofEpochMilli));
     }
 
     @Override

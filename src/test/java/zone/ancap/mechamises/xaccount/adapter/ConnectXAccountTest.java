@@ -70,6 +70,7 @@ class ConnectXAccountTest {
 
         assertThat(connections.account()).contains(BOT);
         assertThat(connections.tokens()).contains(TOKENS);
+        assertThat(connections.connectedSince()).isPresent();
         mvc.perform(get("/").with(user("tester")).locale(Locale.ENGLISH))
                 .andExpect(content().string(containsString("@mecha_mises")));
     }
@@ -108,7 +109,7 @@ class ConnectXAccountTest {
 
     @Test
     void disconnects() throws Exception {
-        connections.connect(BOT, TOKENS);
+        connections.connect(BOT, TOKENS, Instant.parse("2026-12-17T10:00:00Z"));
 
         mvc.perform(post("/x/disconnect").with(user("tester")).with(csrf())).andExpect(redirectedUrl("/"));
 

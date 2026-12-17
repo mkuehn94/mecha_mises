@@ -9,6 +9,9 @@ package zone.ancap.mechamises.answering.domain;
 public record Triage(int fewestWords, int mostCharacters) {
 
     public Assessment assess(Mention mention) {
+        if (!mention.addressesBot()) {
+            return new Assessment.Ignore(IgnoreReason.NOT_ADDRESSED);
+        }
         int words = mention.text().wordCount();
         if (words == 0 && mention.parent().isEmpty()) {
             return new Assessment.Ignore(IgnoreReason.NOTHING_ASKED);

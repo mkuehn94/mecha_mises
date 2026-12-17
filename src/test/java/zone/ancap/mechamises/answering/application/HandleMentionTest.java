@@ -1,6 +1,7 @@
 package zone.ancap.mechamises.answering.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -29,7 +30,7 @@ class HandleMentionTest {
     private static final Instant NOW = Instant.parse("2026-12-17T10:00:00Z");
     private static final PostId MENTION_ID = new PostId("1001");
     private static final AuthorId AUTHOR = new AuthorId("42");
-    private static final AnsweringSettings SETTINGS = new AnsweringSettings(new Triage(3, 100), 20, 40);
+    private static final AnsweringSettings SETTINGS = new AnsweringSettings(new Triage(3, 100), 20, 40, 3);
 
     private static final String GOOD_REPLY = "Yes. See Rothbard, Power and Market.";
     private static final String REPLY_WITH_LINK = "Yes, see mises.org";
@@ -39,6 +40,7 @@ class HandleMentionTest {
     private final HandleMention handleMention = new HandleMention(
             new MentionScreening(services, services),
             new ReplyComposer(services, services, services),
+            services,
             services,
             services,
             () -> SETTINGS,
@@ -81,7 +83,7 @@ class HandleMentionTest {
     void handlesEachMentionOnlyOnce() {
         services.textsToWrite.add(GOOD_REPLY);
         Mention bareTag = new Mention(
-                new PostId("1002"), AUTHOR, new PostText("@mecha_mises"), Language.ENGLISH, Optional.empty());
+                new PostId("1002"), AUTHOR, new PostText("@mecha_mises"), Language.ENGLISH, Optional.empty(), true);
 
         handleMention.handle(question());
         handleMention.handle(question());
@@ -196,12 +198,28 @@ class HandleMentionTest {
     }
 
     @Test
+    void givesUpOnAMentionThatKeepsFailing() {
+        services.modelIsDown = true;
+
+        assertUnavailable();
+        assertUnavailable();
+        assertThat(services.ignored).isEmpty();
+
+        assertUnavailable();
+        assertIgnored(IgnoreReason.GAVE_UP, "Failed 3 times. The last problem: Unavailable: model");
+    }
+
+    @Test
     void logsWhyAMentionWasIgnored(CapturedOutput output) {
         services.sources = List.of();
 
         handleMention.handle(question());
 
         assertThat(output).contains("1001", "NO_SOURCE_FOUND", "taxation theft");
+    }
+
+    private void assertUnavailable() {
+        assertThatThrownBy(() -> handleMention.handle(question())).isInstanceOf(ServiceUnavailableException.class);
     }
 
     private void assertIgnored(IgnoreReason reason, String detail) {
@@ -218,6 +236,6 @@ class HandleMentionTest {
     }
 
     private static Mention mention(String text, Language language, Optional<ParentPost> parent) {
-        return new Mention(MENTION_ID, AUTHOR, new PostText(text), language, parent);
+        return new Mention(MENTION_ID, AUTHOR, new PostText(text), language, parent, true);
     }
 }

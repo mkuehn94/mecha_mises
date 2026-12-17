@@ -31,3 +31,8 @@ button {
 .error {
     color: light-dark(#b00020, #ff8a80);
 }
+
+.note {
+    margin-top: -0.75rem;
+    font-size: 0.875rem;
+}

@@ -63,3 +63,31 @@ mecha-mises:
     # Must be registered in the developer console of X, exactly as written here.
     callback-url: ${MECHA_MISES_PUBLIC_URL:https://ancap.zone/mecha_mises}/x/callback
     api-url: https://api.x.com
+  # What X charges for reading, in US dollars: https://docs.x.com/x-api/getting-started/pricing
+  x-prices:
+    mention: 0.001
+    other-post: 0.005
+  polling:
+    enabled: ${POLLING_ENABLED:true}
+    interval: 60s
+    # After each failure in a row, the pause doubles until it is this long.
+    longest-pause: 1h
+  # These numbers apply until an operator changes them on the settings page.
+  answering:
+    # Mentions with fewer words or more characters than this get a cheap check before they are answered.
+    fewest-words: 3
+    most-characters: 2000
+    # How much of a suspicious mention that check reads.
+    opening-length: 300
+    max-reply-length: 280
+    # After this many failed tries, the bot gives up on a mention so that it does not hold up the others.
+    most-tries: 3
+  # Hours and days follow the clock in UTC. Budgets are in US dollars.
+  limits:
+    drafts-per-hour: 10
+    drafts-per-day: 50
+    paid-mentions-per-author-per-day: 5
+    author-cooldown: 2m
+    pending-drafts: 30
+    daily-inference-budget: 1.00
+    daily-x-budget: 1.00

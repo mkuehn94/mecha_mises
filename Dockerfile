@@ -9,7 +9,8 @@ RUN java -Djarmode=tools -jar application.jar extract --layers --destination ext
 
 # Stage 2: the image that runs. Layers are copied from the least to the most often changed.
 FROM eclipse-temurin:25-jre
-RUN useradd --system --user-group --home-dir /app --create-home mecha \
+# The fixed number keeps the user apart from the users of the server, which also owns the mounted files.
+RUN useradd --uid 10001 --user-group --home-dir /app --create-home mecha \
     && install --directory --owner=mecha --group=mecha /data
 # The database. Mount a volume here, or every new container starts with an empty one.
 ENV MECHA_MISES_DATABASE=/data/mecha-mises.db

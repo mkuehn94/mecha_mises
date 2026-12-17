@@ -11,3 +11,6 @@ mecha-mises:
     client-id: test-client
     client-secret: test-secret
     token-encryption-key: kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+  # No test may read from the real X on a timer.
+  polling:
+    enabled: false

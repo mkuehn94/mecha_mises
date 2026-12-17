@@ -8,7 +8,7 @@ import java.util.Optional;
 public record Usage(
         int draftsThisHour,
         int draftsToday,
-        int draftsForAuthorToday,
+        int paidMentionsByAuthorToday,
         Optional<Instant> lastDraftForAuthor,
         int pendingDrafts,
         Usd inferenceSpentToday,

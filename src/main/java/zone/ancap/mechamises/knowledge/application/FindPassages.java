@@ -38,6 +38,15 @@ public class FindPassages {
                 .toList();
     }
 
+    /**
+     * Makes sure that the wiki answers.
+     *
+     * @throws WikiUnavailableException if it does not
+     */
+    public void checkAvailable() {
+        wiki.checkAvailable();
+    }
+
     private static Passage passageBehind(SearchHit hit, WikiPage page) {
         String text = page.section(hit.isIntroduction() ? hit.pageTitle() : hit.heading())
                 .orElse(hit.snippet());
