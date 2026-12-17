@@ -1,6 +1,6 @@
 # Mecha Mises – Umsetzungsplan
 
-## Umsetzungsstand am 17. Dezember 2026
+## Umsetzungsstand am 18. Dezember 2026
 
 Die Anwendung enthält die drei DDD-Schichten, eine kontogebundene SQLite-Verarbeitung, die Admin-Oberfläche und die [REST-API](API.md). Die folgenden Abschnitte halten die Anforderungen und Abnahmekriterien fest. Der [Umsetzungsplan](UMSETZUNGSPLAN.md) dokumentiert den Prüfstand und die noch offenen Punkte.
 
@@ -8,10 +8,15 @@ Für eine erste Prüfung ohne X die Live-Abfrage pausieren und den Testchat verw
 
 Die Anmeldeseite verwendet ein lokal ausgeliefertes, neu generiertes Motiv nach visuellen Vorbildern von [MoltRepublic](https://moltrepublic.ai/) und [MoltRepublic Wikis](https://wikis.moltrepublic.ai/). Der Browser lädt dafür keine Daten von diesen Seiten.
 
+## Einstieg in die Admin-Oberfläche
+
+Die Seitenleiste gliedert sich in Überblick, KI & Wissen, Antworten und Verwaltung. Symbole ergänzen die Beschriftungen. Lokale Roboterkrabben illustrieren die Seitenköpfe im Tag- und Nachtmodus.
+
+Unter **KI & Wissen → LLM-Anbieter** (`/models/provider`) lassen sich die HTTPS-Basisadresse einer OpenAI-kompatiblen API, Zeitlimit und Schlüssel zur Laufzeit ändern. Bei einem Adresswechsel muss der Schlüssel ersetzt oder entfernt werden. Zum Speichern des Schlüssels muss auf dem Server `TOKEN_ENCRYPTION_KEY` eingerichtet sein. Anschließend unter **Modellzuordnung** die aktuelle Liste abrufen und die Aufgaben verteilen. Nach einem Anbieterwechsel die bestehenden Zuordnungen prüfen.
+
 ## Lokale Dateien aus Git heraushalten
 
-- Die aktuell versionierten Dateien `.gitignore` und `.mvn/wrapper/maven-wrapper.properties` beim Umsetzen nur aus dem Git-Index entfernen. Lokale Kopien behalten. IDE-Dateien, lokale Datenbanken, Secrets und Build-Ausgaben über `.git/info/exclude` ausschließen. Einrichtung für neue Klone dokumentieren und in der CI auf versehentlich versionierte lokale Dateien prüfen.
-- Vor dem Entfernen der Wrapper-Konfiguration beide Workflows, README, Dockerfile und Prüfanweisungen auf direkt installiertes Maven umstellen. Die Wrapper-Skripte `mvnw` und `mvnw.cmd` ebenfalls nur lokal behalten. Den Build aus einem frischen Checkout ohne lokale Dateien mit Java 25 prüfen.
+Lokale Konfiguration, Wrapper, IDE-Dateien, Datenbanken, Secrets und Build-Ausgaben bleiben außerhalb von Git. In neuen Klonen richtet `ci/check-local-files --setup` die Ausschlüsse in `.git/info/exclude` ein. Die CI prüft die versionierten Pfade. Der Build verwendet Java 25 und direkt installiertes Maven.
 
 ## Betrieb
 

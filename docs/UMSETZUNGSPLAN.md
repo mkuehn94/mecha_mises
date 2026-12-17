@@ -7,9 +7,14 @@
 - Die Grundlagen wurden auf separaten Branches zusammengeführt. Darauf folgten Funktionserweiterungen, UI, API und die gemeinsamen Szenarien. Der Entwurf A04 wurde direkt als FreeMarker-Oberfläche umgesetzt. Einen separaten HTML-Prototyp gibt es nicht.
 - Die Build-Prüfungen umfassen ArchUnit, Spotless, PMD, JaCoCo für isolierte Application-Tests, PIT und den Container-Build. Die Browserprüfungen in `ci/browser` verwenden den gepackten Server mit isolierter SQLite-Datenbank und prüfen auch das Loginmotiv bei 360 und 1440 Pixeln.
 - `HeadlessRoundTest` prüft unter anderem 250 Mentions, Wiederaufnahme nach Ausfall, A → B → A, Fristablauf, Automatik, Grenzfälle und den Abgleich auf Seite vier. `LegacyUpgradeTest` beginnt mit einem Datenbestand aus V7. Wiederherstellung und Ausfallmonitor haben lokale Tests unter `deploy/`.
-- `python3 docs/check_api.py` vergleicht die Controller-Pfade mit [OpenAPI](openapi.yaml). Einzelne HTTP-Tests ergänzen diesen Abgleich. Ein vollständiger Laufzeittest aller Schemas und jeder Kombination aus Benutzerrolle und Aktion steht noch aus.
-- Vor öffentlichem Betrieb bleiben die Einrichtung von MFA, externem Monitor, Telegram-Ziel, Sicherungsziel und Schlüsseln sowie die Probe im Zielsystem offen. Dazu die [Betriebsanleitung](operations/recovery.md) beachten. Externe Dienste werden in der lokalen Abnahme simuliert. Für Modellkosten muss der Betreiber die Reservierung an die eingesetzten Modelle anpassen.
-- Noch separat zu prüfen sind sämtliche WCAG-Kontraste, der Sprachwechsel aller Detailansichten und das Verhalten bei F5 während gleichzeitiger Bearbeitung. Die optionale Neugenerierung und ein Vergleich mehrerer KI-Entwürfe sind spätere Erweiterungen.
+- `python3 docs/check_api.py` vergleicht die Controller-Pfade mit [OpenAPI](openapi.yaml). `ApiContractTest` prüft die Zugriffsrechte der 60 Operationen und die Antwortschemata der 27 GET-Operationen mit MockMvc. Fachliche Tests ergänzen die Schreibzugriffe.
+- Die Admin-Oberfläche und die [REST-API](API.md) unterstützen Anbieterwechsel, Wiederaufnahme fehlgeschlagener Fälle und neue Entwürfe mit Versionsverlauf. Eine Neugenerierung löst keinen Versand aus. Das Änderungsprotokoll zeigt Zeitpunkt, Akteur, Route und HTTP-Status ohne Anfrageinhalt.
+- Der Verlauf unterscheidet unter anderem Limitprüfung, Klassifikation, Wiki-Suche, Entwurf, Validierung und Überarbeitung. Die Übersicht zeigt den Polling-Status und verlinkt auf die Kosten.
+- Die [Browserprüfungen](../ci/browser/README.md) decken Deutsch und Englisch, beide Farbpaletten, 320 bis 1440 Pixel sowie Betrieb mit und ohne JavaScript ab. Zwei Tabs prüfen konkurrierende Änderungen. F5 nach Freigabe darf keinen zweiten Versand auslösen. Die Kontrastprüfung erfasst ausgewählte Elemente. Eine vollständige WCAG-Prüfung steht aus.
+
+### Vor öffentlichem Betrieb
+
+Die lokale Abnahme simuliert externe Dienste. Auf dem Zielsystem sichere Anmeldedaten, zweiten Faktor (lokal über `ADMIN_TOTP_SECRET`), Schlüssel, externen Monitor, Telegram-Ziel und verschlüsseltes Sicherungsziel einrichten. Die [Wiederherstellung](operations/recovery.md) dort proben. Bei pausiertem Polling Anbieter und Wikis im Testchat prüfen, Preise und Reservierungen auf die verwendeten Modelle abstimmen und erst nach Freigabe X aktivieren.
 
 Die folgenden Tabellen beschreiben den ursprünglichen Zuschnitt und die Abhängigkeiten.
 
