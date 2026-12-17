@@ -39,6 +39,15 @@ class CaseControllerTest {
                     "INSERT INTO ignored_mention VALUES ('','1','9','NO_SOURCE_FOUND','detail',?)",
                     System.currentTimeMillis());
         });
+        mvc.perform(post("/cases/policy")
+                        .with(user("admin"))
+                        .with(csrf())
+                        .param("account", "")
+                        .param("reason", "NO_SOURCE_FOUND")
+                        .param("version", "0")
+                        .param("dailyLimit", "0.11")
+                        .param("prompt", "Check sources"))
+                .andExpect(redirectedUrl("/cases?saved"));
         String token = "Bearer "
                 + keys.create(
                                 Actor.operator("admin"),
