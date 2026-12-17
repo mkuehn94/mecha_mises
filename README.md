@@ -26,9 +26,18 @@ The same script checks the Git index in CI before builds.
 |----------------------------------------|--------------------------------------|
 | Run the tests                          | `mvn test`                        |
 | Format the code                        | `mvn spotless:apply`              |
-| Run every check and build the jar      | `mvn verify`                      |
+| Check code, run tests and build the jar      | `mvn verify`                      |
 | Start the application                  | `mvn spring-boot:run`             |
 | Build the container image              | `mvn verify && docker build -t mecha-mises .` |
+
+Before integration, run `mvn clean verify` followed by `mvn org.pitest:pitest-maven:mutationCoverage` and the container build.
+Both CI and release run these checks. PIT mutates domain and application classes, using only tests in those layers.
+See `target/pit-reports/` for surviving mutations.
+
+The build runs application unit tests separately and measures only that run. Place each such test below
+`src/test/java/zone/ancap/mechamises/application/` and name it `*Test.java`. Minimum coverage is 95% of lines and
+90% of branches across the application layer. Read the report at `target/site/jacoco/index.html`.
+PMD limits cognitive complexity to ten points per method or constructor in production code.
 
 Once started, the application reports its health at `http://localhost:8080/mecha_mises/actuator/health`.
 

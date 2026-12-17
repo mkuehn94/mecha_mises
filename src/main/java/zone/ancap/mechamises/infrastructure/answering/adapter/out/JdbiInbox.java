@@ -21,15 +21,15 @@ import zone.ancap.mechamises.domain.answering.PostText;
 public class JdbiInbox implements Inbox, FailedTries {
 
     private static final String ADD = """
-            INSERT INTO mention (id, author_id, text, language, parent_id, parent_text, addresses_bot, received_at)
-            VALUES (:id, :author, :text, :language, :parentId, :parentText, :addressesBot, :receivedAt)
-            ON CONFLICT (id) DO NOTHING
+            INSERT INTO mention (x_account_id, id, author_id, text, language, parent_id, parent_text, addresses_bot, received_at)
+            VALUES ((SELECT account_id FROM current_bot), :id, :author, :text, :language, :parentId, :parentText, :addressesBot, :receivedAt)
+            ON CONFLICT (x_account_id, id) DO NOTHING
             """;
 
     private static final String WAITING = """
-            SELECT * FROM mention
-            WHERE id NOT IN (SELECT mention_id FROM draft)
-              AND id NOT IN (SELECT mention_id FROM ignored_mention)
+            SELECT * FROM active_mention
+            WHERE id NOT IN (SELECT mention_id FROM active_draft)
+              AND id NOT IN (SELECT mention_id FROM active_ignored_mention)
             ORDER BY CAST(id AS INTEGER)
             """;
 
@@ -68,14 +68,14 @@ public class JdbiInbox implements Inbox, FailedTries {
     @Override
     public Optional<PostId> newest() {
         return jdbi.withHandle(
-                handle -> handle.createQuery("SELECT id FROM mention ORDER BY CAST(id AS INTEGER) DESC LIMIT 1")
+                handle -> handle.createQuery("SELECT id FROM active_mention ORDER BY CAST(id AS INTEGER) DESC LIMIT 1")
                         .map((row, context) -> new PostId(row.getString("id")))
                         .findOne());
     }
 
     @Override
     public Optional<Mention> find(PostId id) {
-        return jdbi.withHandle(handle -> handle.createQuery("SELECT * FROM mention WHERE id = :id")
+        return jdbi.withHandle(handle -> handle.createQuery("SELECT * FROM active_mention WHERE id = :id")
                 .bind("id", id.value())
                 .map((row, context) -> toMention(row))
                 .findOne());
@@ -91,7 +91,7 @@ public class JdbiInbox implements Inbox, FailedTries {
     @Override
     public int add(PostId mention) {
         return jdbi.withHandle(handle -> handle.createQuery(
-                        "UPDATE mention SET failed_tries = failed_tries + 1 WHERE id = :id RETURNING failed_tries")
+                        "UPDATE mention SET failed_tries = failed_tries + 1 WHERE id = :id AND x_account_id=(SELECT account_id FROM current_bot) RETURNING failed_tries")
                 .bind("id", mention.value())
                 .mapTo(Integer.class)
                 .one());
