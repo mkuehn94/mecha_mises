@@ -1,0 +1,10 @@
+{
+  "name": "mecha-mises-browser",
+  "private": true,
+  "scripts": {
+    "test": "node check.cjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  }
+}
