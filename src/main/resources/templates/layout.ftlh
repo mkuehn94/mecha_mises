@@ -14,12 +14,7 @@
 <#if menu>
 <header>
     <strong class="brand"><svg aria-hidden="true" viewBox="0 0 36 36" width="32" height="32"><rect width="36" height="36" rx="9" fill="currentColor"/><path d="M7 25V11l6 8 5-8 5 8 6-8v14" fill="none" stroke="var(--card)" stroke-width="3" stroke-linejoin="round"/></svg> Mecha Mises</strong>
-        <nav>
-            <#list ["home.title:/", "queues.title:/queues", "alerts.title:/alerts", "cases.title:/cases", "drafts.title:/drafts", "finished.title:/drafts/finished", "ignored.title:/ignored", "persona.title:/persona", "chat.title:/chat", "models.title:/models", "wikis.title:/wikis", "keys.title:/keys", "settings.title:/settings"] as entry>
-                <#assign parts = entry?split(":")>
-                <a href="<@spring.url parts[1]/>"<#if parts[0] == titleKey> aria-current="page"</#if>><@spring.message parts[0]/></a>
-            </#list>
-        </nav>
+        <#include "navigation.ftlh">
         <form class="themes" method="post" action="<@spring.url "/theme"/>" aria-label="<@spring.message "theme.title"/>">
             <small role="alert" hidden><@spring.message "theme.failed"/></small>
             <@csrf/>

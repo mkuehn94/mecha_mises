@@ -225,3 +225,25 @@ dialog section { margin: 0; border: 0; padding: .5rem }
     .signin main { grid-area: 2 / 1; width: min(86%,23rem); padding: 1rem 0 2rem }
     .signin h1 { margin-bottom: 1.5rem }
 }
+
+.admin > header { padding: 1rem; gap: .85rem }
+nav { gap: .85rem }
+nav h2 {
+    margin: 0 .65rem .22rem;
+    color: var(--quiet);
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+nav a { display: flex; align-items: center; gap: .65rem; font-size: .89rem; padding: .38rem .65rem }
+nav svg { flex: none; color: var(--quiet) }
+nav a:hover svg, nav [aria-current] svg { color: currentColor }
+@media (max-width: 58rem) {
+    nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)) }
+}
+@media (max-width: 32rem) {
+    nav { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .75rem .35rem }
+    nav a { font-size: .8rem; padding: .45rem .25rem; gap: .38rem }
+    nav h2 { margin-left: .25rem }
+}
