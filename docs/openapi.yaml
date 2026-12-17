@@ -1,0 +1,1553 @@
+openapi: 3.1.0
+info: {title: Mecha Mises Admin API, version: 1.0.0, description: 'REST für den aktiven Account. x-permission nennt die erforderliche
+    Schlüsselberechtigung. Geldbeträge in USD, numerische Zeitstempel in Unix-Millisekunden.'}
+servers:
+- {url: /mecha_mises/api/v1}
+security:
+- bearer: []
+paths:
+  /overview:
+    get:
+      operationId: overview
+      summary: Aktive Queues, letzte Polls und globale Tageswerte
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Overview'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /stats:
+    get:
+      operationId: statistics
+      summary: Sechs Zeitreihen für 1, 7 oder 30 Tage oder ein UTC-Datumsintervall bis 90 Tage
+      x-permission: READ
+      parameters:
+      - name: days
+        in: query
+        schema: {type: integer, format: int64}
+      - name: start
+        in: query
+        schema: {type: string, format: date}
+      - name: end
+        in: query
+        schema: {type: string, format: date}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dashboard'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /queues:
+    get:
+      operationId: queues
+      summary: Bis zu 50 Mentions, Seite ab 0, Zeit in Millisekunden ab Unix-Epoche, until exklusiv
+      x-permission: READ
+      parameters:
+      - name: queue
+        in: query
+        schema: {type: string}
+      - name: author
+        in: query
+        schema: {type: string}
+      - name: poll
+        in: query
+        schema: {type: integer, format: int64}
+      - name: from
+        in: query
+        schema: {type: integer, format: int64}
+      - name: until
+        in: query
+        schema: {type: integer, format: int64}
+      - name: page
+        in: query
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Page'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /queues/{id}:
+    get:
+      operationId: timeline
+      summary: Verarbeitung einer Mention
+      x-permission: READ
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Timeline'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+  /theme:
+    get:
+      operationId: theme
+      summary: Darstellung des Schlüsselinhabers
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Appearance'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    put:
+      operationId: saveTheme
+      summary: Darstellung speichern
+      x-permission: CONFIGURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Appearance'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Appearance'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /operations:
+    get:
+      operationId: operations
+      summary: Aktueller Betriebsmodus und Version
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Mode'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: saveOperations
+      summary: Betriebsmodus ändern. Automatik kann öffentlich posten.
+      x-permission: OPERATE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Mode'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Mode'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /operations/stop:
+    post:
+      operationId: stop
+      summary: Notstopp auslösen
+      x-permission: OPERATE
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Mode'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /operations/alerts:
+    get:
+      operationId: alerts
+      summary: Meldungen, Verlauf und Zustellkonfiguration
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Report'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    put:
+      operationId: saveAlerts
+      summary: Meldungen konfigurieren. Leeres Token erhält das vorhandene.
+      x-permission: OPERATE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AlertChange'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertSettings'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /operations/alerts/{id}/ack:
+    post:
+      operationId: acknowledge
+      summary: Als gelesen markieren
+      x-permission: OPERATE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /operations/alerts/test:
+    post:
+      operationId: testDelivery
+      summary: Echte Telegram-Testnachricht senden
+      x-permission: OPERATE
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '502': {$ref: '#/components/responses/Error502'}
+  /drafts:
+    get:
+      operationId: openDrafts
+      summary: Offene Entwürfe
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Draft'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /drafts/finished:
+    get:
+      operationId: finished
+      summary: Letzte 100 abgeschlossene Entwürfe
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Draft'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /ignored:
+    get:
+      operationId: ignored
+      summary: Letzte 100 ignorierte Mentions
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Ignored'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /drafts/{id}/edit:
+    post:
+      operationId: editDraft
+      summary: Entwurf bearbeiten
+      x-permission: REVIEW
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Edit'}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /drafts/{id}/deny:
+    post:
+      operationId: denyDraft
+      summary: Entwurf ablehnen
+      x-permission: REVIEW
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Decision'}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /drafts/{id}/post:
+    post:
+      operationId: postDraft
+      summary: Öffentlich auf X senden. retry nur zur bewussten Wiederholung setzen.
+      x-permission: PUBLISH
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Decision'}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '503': {$ref: '#/components/responses/Error503'}
+  /settings:
+    get:
+      operationId: readSettings
+      summary: Antwortparameter
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Settings'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: saveSettings
+      summary: Antwortparameter ändern
+      x-permission: CONFIGURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Settings'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Settings'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /settings/spending:
+    get:
+      operationId: readSpending
+      summary: Limits, Reservierung und Preise in USD
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpendingPlan'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: saveSpending
+      summary: Limits, Reservierung und Preise in USD ändern
+      x-permission: CONFIGURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SpendingPlan'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpendingPlan'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /persona:
+    get:
+      operationId: readPersona
+      summary: Persona und Prompt-Regeln
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Persona'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: savePersona
+      summary: Persona und Prompt-Regeln ändern
+      x-permission: CONFIGURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Persona'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Persona'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /models:
+    get:
+      operationId: models
+      summary: Modellliste beim Anbieter abrufen und Zuordnung anzeigen
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Catalog'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: assignModels
+      summary: Alle vier Aufgaben zuweisen
+      x-permission: CONFIGURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Assignment'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Assignment'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /wikis:
+    get:
+      operationId: wikis
+      summary: Verbindungen und letzte 100 MCP-Aufrufe
+      x-permission: READ
+      parameters:
+      - name: mention
+        in: query
+        schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Wikis'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: changeWiki
+      summary: Konfiguration speichern oder mit tatsächlichem MCP-Server testen
+      x-permission: CONFIGURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WikiForm'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - type: array
+                  items: {$ref: '#/components/schemas/Wiki'}
+                - type: array
+                  items: {type: string}
+                - type: array
+                  items: {type: object}
+                - {type: string}
+            text/plain:
+              schema: {type: string}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+        '502': {$ref: '#/components/responses/Error502'}
+  /chat:
+    get:
+      operationId: chats
+      summary: Eigene Testunterhaltungen
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Conversation'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: beginChat
+      summary: Isolierte Unterhaltung anlegen
+      x-permission: REVIEW
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Start'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Conversation'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /chat/{id}:
+    get:
+      operationId: messages
+      summary: Antworten, Schritte und Kosten
+      x-permission: READ
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Message'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+  /chat/{id}/ask:
+    post:
+      operationId: ask
+      summary: Test-Mention verarbeiten. Kann Modellkosten verursachen. Ergebnis anschließend per GET lesen.
+      x-permission: REVIEW
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Question'}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+  /chat/{id}/{message}/decide:
+    post:
+      operationId: decide
+      summary: Testantwort freigeben oder ablehnen
+      x-permission: REVIEW
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: message
+        in: path
+        required: true
+        schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Answer'}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /cases:
+    get:
+      operationId: cases
+      summary: Grenzfälle, Richtlinien und optionaler Verlauf
+      x-permission: READ
+      parameters:
+      - name: mention
+        in: query
+        schema: {type: string}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Cases'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: handleCase
+      summary: Fall übernehmen, verwerfen, Entwurf erzeugen oder Modell beauftragen
+      x-permission: REVIEW
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CaseAction'}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /cases/policy:
+    post:
+      operationId: casePolicy
+      summary: Prüfregel und Tageslimit ändern
+      x-permission: CONFIGURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Policy'}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /x/status:
+    get:
+      operationId: xStatus
+      summary: X-Verbindungsstatus
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Connection'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /x/connect:
+    post:
+      operationId: xBegin
+      summary: OAuth-Zustimmungsadresse anfordern
+      x-permission: OPERATE
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Authorization'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /x/callback:
+    post:
+      operationId: xCallback
+      summary: Mit demselben Schlüssel innerhalb von zehn Minuten abschließen
+      x-permission: OPERATE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Callback'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Account'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /x/disconnect:
+    post:
+      operationId: xDisconnect
+      summary: Aktives X-Konto trennen
+      x-permission: OPERATE
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Connection'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /keys:
+    get:
+      operationId: keys
+      summary: Schlüssel-Metadaten
+      x-permission: KEYS
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Key'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: issue
+      summary: Schlüssel einmalig ausgeben
+      x-permission: KEYS
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Issue'}
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Issued'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /keys/{id}/rotate:
+    post:
+      operationId: rotate
+      summary: Schlüssel ersetzen. Neues Secret nur einmal sichtbar.
+      x-permission: KEYS
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Issued'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+  /keys/{id}:
+    delete:
+      operationId: revoke
+      summary: Schlüssel widerrufen
+      x-permission: KEYS
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+  /settings/reconciliation:
+    get:
+      operationId: checkPolicy
+      summary: Regeln der Nachprüfung lesen
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CheckPolicy'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: saveCheckPolicy
+      summary: Regeln der Nachprüfung ändern
+      x-permission: CONFIGURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CheckPolicy'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CheckPolicy'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+  /drafts/checks:
+    get:
+      operationId: checks
+      summary: Offene Nachprüfungen lesen
+      x-permission: READ
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Check'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+  /drafts/{id}/check:
+    post:
+      operationId: checkDraft
+      summary: Bereits gesendete Antwort auf X suchen
+      x-permission: REVIEW
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CheckResult'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+  responses:
+    Error400: {description: Ungültige Eingabe}
+    Error401: {description: Schlüssel fehlt oder ist ungültig}
+    Error403: {description: Berechtigung fehlt}
+    Error404: {description: Unbekannter Datensatz}
+    Error409: {description: Status- oder Versionskonflikt}
+    Error502: {description: Fehler im externen Dienst}
+    Error503: {description: Dienst nicht verfügbar}
+  schemas:
+    Poll:
+      type: object
+      properties:
+        id: {type: integer, format: int64}
+        started: {type: integer, format: int64}
+        finished:
+          anyOf:
+          - {type: integer, format: int64}
+          - {type: 'null'}
+        pages: {type: integer, format: int64}
+        fetched: {type: integer, format: int64}
+        inserted: {type: integer, format: int64}
+        error:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+    QueueCount:
+      type: object
+      properties:
+        queue: {type: string}
+        total: {type: integer, format: int64}
+        oldest: {type: integer, format: int64}
+    Snapshot:
+      type: object
+      properties:
+        queues:
+          type: array
+          items: {$ref: '#/components/schemas/QueueCount'}
+        polls:
+          type: array
+          items: {$ref: '#/components/schemas/Poll'}
+    Entry:
+      type: object
+      properties:
+        id: {type: string}
+        author: {type: string}
+        text: {type: string}
+        queue: {type: string}
+        received: {type: integer, format: int64}
+        poll:
+          anyOf:
+          - {type: integer, format: int64}
+          - {type: 'null'}
+        step:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        failures: {type: integer, format: int64}
+        reason:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+    Step:
+      type: object
+      properties:
+        name: {type: string}
+        started: {type: integer, format: int64}
+        finished:
+          anyOf:
+          - {type: integer, format: int64}
+          - {type: 'null'}
+        status:
+          type: string
+          enum: [running, failed, done, skipped]
+        detail:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        attempt: {type: integer, format: int64}
+    Page:
+      type: object
+      properties:
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/Entry'}
+        more: {type: boolean}
+    Timeline:
+      type: object
+      properties:
+        mention: {$ref: '#/components/schemas/Entry'}
+        steps:
+          type: array
+          items: {$ref: '#/components/schemas/Step'}
+    Gauge:
+      type: object
+      properties:
+        limit: {type: string}
+        used: {type: number}
+        allowed: {type: number}
+        resetsAt:
+          anyOf:
+          - {type: string, format: date-time}
+          - {type: 'null'}
+    Cost:
+      type: object
+      properties:
+        name: {type: string}
+        value: {type: string}
+        resetsAt:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+    Overview:
+      type: object
+      properties:
+        activity: {$ref: '#/components/schemas/Snapshot'}
+        working:
+          type: array
+          items: {$ref: '#/components/schemas/Entry'}
+        limits:
+          type: array
+          items: {$ref: '#/components/schemas/Gauge'}
+        costs:
+          type: array
+          items: {$ref: '#/components/schemas/Cost'}
+        alerts:
+          type: array
+          items: {$ref: '#/components/schemas/Incident'}
+        now: {type: integer, format: int64}
+    Range:
+      type: object
+      properties:
+        from: {type: integer, format: int64}
+        until: {type: integer, format: int64}
+        width: {type: integer, format: int64}
+    Chart:
+      type: object
+      properties:
+        unit: {type: string}
+        values:
+          type: object
+          additionalProperties:
+            anyOf:
+            - type: array
+              items: {type: number}
+            - {type: 'null'}
+    Dashboard:
+      type: object
+      properties:
+        range: {$ref: '#/components/schemas/Range'}
+        charts:
+          type: object
+          additionalProperties: {$ref: '#/components/schemas/Chart'}
+    Appearance:
+      type: object
+      properties:
+        theme:
+          type: string
+          enum: [day, night, system]
+      required: [theme]
+    Mode:
+      type: object
+      properties:
+        account: {type: string}
+        version: {type: integer, format: int64}
+        polling: {type: boolean}
+        stopped: {type: boolean}
+        automatic: {type: boolean}
+        intervalSeconds: {type: integer, minimum: 1, maximum: 86400}
+        maxPauseSeconds: {type: integer, minimum: 1, maximum: 604800}
+        pageSize: {type: integer, minimum: 5, maximum: 100}
+        pagesPerRound: {type: integer, minimum: 1, maximum: 100}
+        maxAgeHours: {type: integer, minimum: 1, maximum: 24}
+        checkPages: {type: integer, minimum: 1, maximum: 100}
+      required: [account, version, polling, stopped, automatic, intervalSeconds, maxPauseSeconds, pageSize, pagesPerRound,
+        maxAgeHours, checkPages]
+    Incident:
+      type: object
+      properties:
+        id: {type: integer, format: int64}
+        code: {type: string}
+        detail: {type: string}
+        opened: {type: integer, format: int64}
+        acknowledged:
+          anyOf:
+          - {type: integer, format: int64}
+          - {type: 'null'}
+        closed:
+          anyOf:
+          - {type: integer, format: int64}
+          - {type: 'null'}
+        delivered:
+          anyOf:
+          - {type: integer, format: int64}
+          - {type: 'null'}
+    Route:
+      type: string
+      enum: [OUTAGE, BUDGET, QUEUE, CASES]
+    Rules:
+      type: object
+      properties:
+        warning: {type: integer, minimum: 1, maximum: 100}
+        backlog: {type: integer, minimum: 1, maximum: 100000}
+        staleMinutes: {type: integer, minimum: 1, maximum: 10080}
+        routes:
+          type: array
+          items: {$ref: '#/components/schemas/Route'}
+    AlertSettings:
+      type: object
+      properties:
+        revision: {type: integer, format: int64}
+        chat: {type: string}
+        configured: {type: boolean}
+        rules: {$ref: '#/components/schemas/Rules'}
+    Report:
+      type: object
+      properties:
+        settings: {$ref: '#/components/schemas/AlertSettings'}
+        active:
+          type: array
+          items: {$ref: '#/components/schemas/Incident'}
+        history:
+          type: array
+          items: {$ref: '#/components/schemas/Incident'}
+    AlertChange:
+      type: object
+      properties:
+        revision: {type: integer, format: int64}
+        chat: {type: string}
+        token: {type: string, writeOnly: true}
+        warning: {type: integer, minimum: 1, maximum: 100}
+        backlog: {type: integer, minimum: 1, maximum: 100000}
+        staleMinutes: {type: integer, minimum: 1, maximum: 10080}
+        routes:
+          type: array
+          items: {$ref: '#/components/schemas/Route'}
+      required: [revision, chat, warning, backlog, staleMinutes, routes]
+    Post:
+      type: object
+      properties:
+        id: {type: string}
+        text: {type: string}
+        parent:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+    Source:
+      type: object
+      properties:
+        title: {type: string}
+        passage: {type: string}
+    Previous:
+      type: object
+      properties:
+        value: {type: string}
+    Revision:
+      type: object
+      properties:
+        previous: {$ref: '#/components/schemas/Previous'}
+        editor: {type: object}
+        at: {type: string, format: date-time}
+    Draft:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        mention: {$ref: '#/components/schemas/Post'}
+        text: {type: string}
+        sources:
+          type: array
+          items: {$ref: '#/components/schemas/Source'}
+        writtenAt: {type: string}
+        status: {type: string}
+        reviewedBy:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        replyId:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        version: {type: integer, format: int64}
+        revisions:
+          type: array
+          items: {$ref: '#/components/schemas/Revision'}
+    Ignored:
+      type: object
+      properties:
+        mention: {$ref: '#/components/schemas/Post'}
+        reason: {type: string}
+        detail: {type: string}
+        at: {type: string}
+    Edit:
+      type: object
+      properties:
+        version: {type: integer, format: int64}
+        text: {type: string}
+      required: [version, text]
+    Decision:
+      type: object
+      properties:
+        version: {type: integer, format: int64}
+        retry: {type: boolean}
+      required: [version]
+    Settings:
+      type: object
+      properties:
+        FEWEST_WORDS: {type: integer, minimum: 1, maximum: 50}
+        MOST_CHARACTERS: {type: integer, minimum: 50, maximum: 25000}
+        OPENING_LENGTH: {type: integer, minimum: 50, maximum: 2000}
+        MAX_REPLY_LENGTH: {type: integer, minimum: 50, maximum: 25000}
+        MOST_TRIES: {type: integer, minimum: 1, maximum: 20}
+        REVIEW_HOURS: {type: integer, minimum: 1, maximum: 720}
+    SpendingPlan:
+      type: object
+      properties:
+        version: {type: integer, format: int64}
+        draftsPerHour: {type: integer, format: int64}
+        draftsPerDay: {type: integer, format: int64}
+        authorPerDay: {type: integer, format: int64}
+        cooldownSeconds: {type: integer, format: int64}
+        pending: {type: integer, format: int64}
+        inferenceBudget: {type: number}
+        xBudget: {type: number}
+        modelReserve: {type: number}
+        ownRead: {type: number}
+        otherPost: {type: number}
+        reply: {type: number}
+      required: [version, draftsPerHour, draftsPerDay, authorPerDay, cooldownSeconds, pending, inferenceBudget, xBudget, modelReserve,
+        ownRead, otherPost, reply]
+    Persona:
+      type: object
+      properties:
+        PERSONA: {type: string}
+        RULES: {type: string}
+    Jobs:
+      type: object
+      properties:
+        classification: {type: string}
+        searchTerms: {type: string}
+        reply: {type: string}
+        review: {type: string}
+      required: [classification, searchTerms, reply, review]
+    Assignment:
+      type: object
+      properties:
+        version: {type: integer, format: int64}
+        models: {$ref: '#/components/schemas/Jobs'}
+      required: [version, models]
+    Catalog:
+      type: object
+      properties:
+        current: {$ref: '#/components/schemas/Assignment'}
+        ids:
+          type: array
+          items: {type: string}
+        fetchedAt:
+          anyOf:
+          - {type: string, format: date-time}
+          - {type: 'null'}
+        stale: {type: boolean}
+    WikiServer:
+      type: object
+      properties:
+        language:
+          type: string
+          enum: [DE, EN]
+        enabled: {type: boolean}
+        endpoint: {type: string}
+        timeoutSeconds: {type: integer, minimum: 1, maximum: 120}
+        maxHits: {type: integer, minimum: 1, maximum: 100}
+        maxPassages: {type: integer, minimum: 1, maximum: 100}
+        ignoredHeadings:
+          type: array
+          items: {type: string}
+    Wiki:
+      type: object
+      properties:
+        version: {type: integer, format: int64}
+        server: {$ref: '#/components/schemas/WikiServer'}
+        keyConfigured: {type: boolean}
+    Call:
+      type: object
+      properties:
+        id: {type: integer, format: int64}
+        language: {type: string}
+        endpoint: {type: string}
+        tool: {type: string}
+        argument: {type: string}
+        maxHits:
+          anyOf:
+          - {type: integer, format: int64}
+          - {type: 'null'}
+        mentionId:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        test: {type: boolean}
+        startedAt: {type: string, format: date-time}
+        durationMs:
+          anyOf:
+          - {type: integer, format: int64}
+          - {type: 'null'}
+        status: {type: string}
+        hitCount:
+          anyOf:
+          - {type: integer, format: int64}
+          - {type: 'null'}
+        result:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+    Wikis:
+      type: object
+      properties:
+        servers:
+          type: array
+          items: {$ref: '#/components/schemas/Wiki'}
+        calls:
+          type: array
+          items: {$ref: '#/components/schemas/Call'}
+    WikiForm:
+      type: object
+      properties:
+        version: {type: integer, format: int64}
+        language:
+          type: string
+          enum: [DE, EN]
+        enabled: {type: boolean}
+        endpoint: {type: string}
+        timeoutSeconds: {type: integer, minimum: 1, maximum: 120}
+        maxHits: {type: integer, minimum: 1, maximum: 100}
+        maxPassages: {type: integer, minimum: 1, maximum: 100}
+        ignoredHeadings: {type: string}
+        apiKey: {type: string, writeOnly: true}
+        action:
+          type: string
+          enum: [SAVE, PING, TOOLS, SEARCH, PAGE]
+        argument: {type: string}
+      required: [version, language, enabled, endpoint, timeoutSeconds, maxHits, maxPassages, action]
+    Conversation:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        automatic: {type: boolean}
+        created: {type: string, format: date-time}
+    Start:
+      type: object
+      properties:
+        automatic: {type: boolean}
+      required: [automatic]
+    Question:
+      type: object
+      properties:
+        text: {type: string}
+        language:
+          type: string
+          enum: [GERMAN, ENGLISH]
+        parent: {type: string}
+      required: [text]
+    Answer:
+      type: object
+      properties:
+        text: {type: string}
+        deny: {type: boolean}
+      required: [deny]
+    Charge:
+      type: object
+      properties:
+        task: {type: string}
+        model: {type: string}
+        usd: {type: number}
+    ChatStep:
+      type: object
+      properties:
+        name: {type: string}
+        status: {type: string}
+        duration:
+          anyOf:
+          - {type: integer, format: int64}
+          - {type: 'null'}
+    Search:
+      type: object
+      properties:
+        tool: {type: string}
+        argument: {type: string}
+        status: {type: string}
+    Message:
+      type: object
+      properties:
+        id: {type: string}
+        question: {type: string}
+        language: {type: string}
+        parent:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        status: {type: string}
+        answer:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        reason:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        sources:
+          type: array
+          items: {$ref: '#/components/schemas/Source'}
+        steps:
+          type: array
+          items: {$ref: '#/components/schemas/ChatStep'}
+        charges:
+          type: array
+          items: {$ref: '#/components/schemas/Charge'}
+        searches:
+          type: array
+          items: {$ref: '#/components/schemas/Search'}
+    Case:
+      type: object
+      properties:
+        account: {type: string}
+        mention: {type: string}
+        question: {type: string}
+        parent:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        reason: {type: string}
+        detail: {type: string}
+        createdAt: {type: string, format: date-time}
+        flaggedAt: {type: string, format: date-time}
+        revision: {type: integer, format: int64}
+        owner: {type: string}
+        text: {type: string}
+    Event:
+      type: object
+      properties:
+        revision: {type: integer, format: int64}
+        owner: {type: string}
+        text: {type: string}
+        model:
+          anyOf:
+          - {type: string}
+          - {type: 'null'}
+        evidence: {type: string}
+        explanation: {type: string}
+        cost: {type: number}
+        actor: {type: string}
+        at: {type: string, format: date-time}
+    CaseEntry:
+      type: object
+      properties:
+        item: {$ref: '#/components/schemas/Case'}
+        history:
+          type: array
+          items: {$ref: '#/components/schemas/Event'}
+    Policy:
+      type: object
+      properties:
+        account: {type: string}
+        reason:
+          type: string
+          enum: [NO_ACCEPTABLE_REPLY, NO_SOURCE_FOUND]
+        version: {type: integer, format: int64}
+        useModel: {type: boolean}
+        allowPublish: {type: boolean}
+        dailyLimit: {type: number}
+        prompt: {type: string}
+        changedAt: {type: string, format: date-time}
+      required: [account, reason, version, useModel, allowPublish, dailyLimit, prompt]
+    Cases:
+      type: object
+      properties:
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/CaseEntry'}
+        policies:
+          type: array
+          items: {$ref: '#/components/schemas/Policy'}
+        model: {type: string}
+        history:
+          type: array
+          items: {$ref: '#/components/schemas/Event'}
+    CaseAction:
+      type: object
+      properties:
+        account: {type: string}
+        mention: {type: string}
+        revision: {type: integer, format: int64}
+        action:
+          type: string
+          enum: [TAKE, DENY, DRAFT, MODEL]
+        text: {type: string}
+      required: [account, mention, revision, action]
+    Account:
+      type: object
+      properties:
+        id: {type: string}
+        username: {type: string}
+    Connection:
+      type: object
+      properties:
+        configured: {type: boolean}
+        account:
+          anyOf:
+          - {$ref: '#/components/schemas/Account'}
+          - {type: 'null'}
+    Authorization:
+      type: object
+      properties:
+        url: {type: string}
+    Callback:
+      type: object
+      properties:
+        state: {type: string}
+        code: {type: string, writeOnly: true}
+      required: [state, code]
+    Permission:
+      type: string
+      enum: [READ, REVIEW, PUBLISH, OPERATE, CONFIGURE, KEYS]
+    Key:
+      type: object
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        prefix: {type: string}
+        permissions:
+          type: array
+          items: {$ref: '#/components/schemas/Permission'}
+        createdBy: {type: string}
+        owner: {type: string}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        lastUsedAt:
+          anyOf:
+          - {type: string, format: date-time}
+          - {type: 'null'}
+        revokedAt:
+          anyOf:
+          - {type: string, format: date-time}
+          - {type: 'null'}
+    Issue:
+      type: object
+      properties:
+        name: {type: string}
+        permissions:
+          type: array
+          items: {$ref: '#/components/schemas/Permission'}
+        expiresAt: {type: string, format: date-time}
+      required: [name, expiresAt]
+    Issued:
+      type: object
+      properties:
+        key: {$ref: '#/components/schemas/Key'}
+        secret: {type: string}
+    CheckPolicy:
+      type: object
+      properties:
+        account: {type: string}
+        version: {type: integer, format: int64}
+        enabled: {type: boolean}
+        initialDelaySeconds: {type: integer, minimum: 0, maximum: 86400}
+        intervalSeconds: {type: integer, minimum: 10, maximum: 86400}
+        maxAttempts: {type: integer, minimum: 1, maximum: 100}
+        pageSize: {type: integer, minimum: 5, maximum: 100}
+      required: [account, version, enabled, initialDelaySeconds, intervalSeconds, maxAttempts, pageSize]
+    Check:
+      type: object
+      properties:
+        draftId: {type: string, format: uuid}
+        startedAt: {type: string, format: date-time}
+        attempts: {type: integer, format: int64}
+        lastCheck:
+          anyOf:
+          - {type: string, format: date-time}
+          - {type: 'null'}
+        status:
+          type: string
+          enum: [WAITING, RUNNING, FOUND, NOT_FOUND, INCOMPLETE, PAUSED]
+        paging: {type: boolean}
+    CheckResult:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [FOUND, NOT_FOUND, INCOMPLETE, PAUSED]
