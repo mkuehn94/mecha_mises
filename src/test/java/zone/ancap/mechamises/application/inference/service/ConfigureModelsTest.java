@@ -36,6 +36,17 @@ class ConfigureModelsTest {
             CLOCK);
 
     @Test
+    void forgetsOldProviderWhenSwitching() {
+        ids = List.of("old-provider");
+        subject.refresh();
+        subject.forgetCatalog();
+        ids = null;
+        var result = subject.refresh();
+        assertThat(result.ids()).isEmpty();
+        assertThat(result.fetchedAt()).isNull();
+    }
+
+    @Test
     void neverReplacesAnUnavailableAssignedModel() {
         assertThat(subject.refresh().stale()).isTrue();
         ids = List.of("a", "b", "c");

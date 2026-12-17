@@ -24,6 +24,12 @@ public final class ConfigureModels implements ModelSelection {
     }
 
     @Override
+    public synchronized void forgetCatalog() {
+        ids = List.of();
+        fetchedAt = null;
+    }
+
+    @Override
     public synchronized Options refresh() {
         try {
             ids = List.copyOf(catalog.fetch());

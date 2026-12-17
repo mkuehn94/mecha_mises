@@ -10,6 +10,8 @@ public interface ModelSelection {
 
     Options refresh();
 
+    void forgetCatalog();
+
     Version current();
 
     void assign(long version, ModelAssignments choices, String operator);

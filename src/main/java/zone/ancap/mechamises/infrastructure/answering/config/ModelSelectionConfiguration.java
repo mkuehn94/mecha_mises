@@ -9,14 +9,14 @@ import zone.ancap.mechamises.application.inference.port.out.ModelCatalog;
 import zone.ancap.mechamises.application.inference.service.ConfigureModels;
 import zone.ancap.mechamises.domain.inference.ModelAssignments;
 import zone.ancap.mechamises.infrastructure.inference.adapter.out.JdbiModelHistory;
+import zone.ancap.mechamises.infrastructure.inference.adapter.out.JdbiProviderSettings;
 import zone.ancap.mechamises.infrastructure.inference.adapter.out.OpenAiModelCatalog;
-import zone.ancap.mechamises.infrastructure.inference.config.InferenceProperties;
 
 @Configuration
 class ModelSelectionConfiguration {
     @Bean
-    ModelCatalog modelCatalog(InferenceProperties properties) {
-        return new OpenAiModelCatalog(properties);
+    ModelCatalog modelCatalog(JdbiProviderSettings provider) {
+        return () -> new OpenAiModelCatalog(provider.properties()).fetch();
     }
 
     @Bean
