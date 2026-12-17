@@ -63,7 +63,7 @@ class JdbiActivity implements Activity {
     public List<Entry> entries(Filter filter) {
         return db.withHandle(h -> h.createQuery(ENTRIES + """
             SELECT * FROM entries
-            WHERE (:queue='' OR queue=:queue) AND (:author='' OR author_id=:author)
+            WHERE (:queue IS NULL OR :queue='' OR queue=:queue) AND (:author IS NULL OR :author='' OR author_id=:author)
              AND (:poll IS NULL OR poll_id=:poll)
              AND (:from IS NULL OR received_at>=:from) AND (:until IS NULL OR received_at<:until)
             ORDER BY received_at DESC,id DESC LIMIT 51 OFFSET :offset
@@ -73,7 +73,7 @@ class JdbiActivity implements Activity {
                 .bind("poll", filter.poll())
                 .bind("from", filter.from())
                 .bind("until", filter.until())
-                .bind("offset", 50L * filter.page())
+                .bind("offset", filter.page() == null ? 0 : 50L * filter.page())
                 .map((r, ctx) -> entry(r))
                 .list());
     }

@@ -13,6 +13,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import zone.ancap.mechamises.application.admin.port.in.Activity;
 import zone.ancap.mechamises.application.answering.port.in.Gauge;
 import zone.ancap.mechamises.application.answering.port.in.LimitReport;
 import zone.ancap.mechamises.application.audit.port.out.Expenses;
@@ -33,12 +35,19 @@ class PageController {
     private final XProperties xProperties;
     private final LimitReport limits;
     private final Expenses expenses;
+    private final Activity activity;
 
-    PageController(Connections connections, XProperties xProperties, LimitReport limits, Expenses expenses) {
+    PageController(
+            Connections connections,
+            XProperties xProperties,
+            LimitReport limits,
+            Expenses expenses,
+            Activity activity) {
         this.connections = connections;
         this.xProperties = xProperties;
         this.limits = limits;
         this.expenses = expenses;
+        this.activity = activity;
     }
 
     @GetMapping("/login")
@@ -49,12 +58,36 @@ class PageController {
         return "login";
     }
 
+    public record Overview(
+            Activity.Snapshot activity, List<Activity.Entry> working, List<Gauge> limits, List<Row> costs, long now) {}
+
+    @GetMapping("/api/v1/overview")
+    @ResponseBody
+    Overview overview() {
+        return new Overview(
+                activity.snapshot(),
+                activity.entries(new Activity.Filter("working", null, null, null, null, 0)),
+                limits.gauges(),
+                costsToday(),
+                Instant.now().toEpochMilli());
+    }
+
     @GetMapping("/")
     String home(Principal principal, Model model) {
+        Overview overview = overview();
+        model.addAttribute("snapshot", overview.activity());
+        model.addAttribute("working", overview.working());
+        model.addAttribute("now", overview.now());
+        model.addAttribute(
+                "warnings",
+                overview.limits().stream()
+                        .filter(g -> g.used().compareTo(g.allowed()) >= 0)
+                        .map(Gauge::limit)
+                        .toList());
         model.addAttribute("username", principal.getName());
         model.addAttribute(
-                "limits", limits.gauges().stream().map(PageController::toRow).toList());
-        model.addAttribute("costs", costsToday());
+                "limits", overview.limits().stream().map(PageController::toRow).toList());
+        model.addAttribute("costs", overview.costs());
         model.addAttribute("xConfigured", xProperties.isComplete());
         connections.account().ifPresent(account -> model.addAttribute("xUsername", account.username()));
         return "home";

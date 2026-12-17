@@ -133,3 +133,17 @@ thead th { font-weight: 600; color: var(--quiet) }
     table { display: block; overflow-x: auto }
     th,td { min-width: 5rem }
 }
+.tiles, .dashboard { display: grid; gap: .75rem; margin-bottom: 1.25rem }
+.tiles { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)) }
+.dashboard { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)) }
+.tile { background: var(--card); padding: 1rem; text-decoration: none; border: 1px solid var(--line); border-radius: .85rem; display: grid; align-content: start }
+.tile:hover { border-color: var(--accent) }
+.tile span { color: var(--quiet); font-size: .9rem }
+.tile strong { font-size: 1.75rem }
+.toolbar, .filters { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1rem }
+.toolbar { justify-content: space-between }
+.filters { align-items: flex-end }
+.filters :is(input, select, label) { margin: 0 }
+.entry { display: grid; gap: .35rem; padding: 1rem 0; border-top: 1px solid var(--line); text-decoration: none }
+.entry span { color: var(--ink) }
+a.entry:hover { background: var(--surface) }

@@ -1,9 +1,22 @@
 <#import "/spring.ftl" as spring>
 <#import "layout.ftlh" as layout>
 
+<#import "activity.ftlh" as a>
+
 <@layout.page titleKey="home.title">
     <p><@spring.message "home.loggedInAs"/> <strong>${username}</strong></p>
 
+    <div data-live>
+        <@a.refresh/>
+        <#list warnings as limit><p class="error"><@spring.message "limits.${limit}"/> · <@spring.message "queue.limit"/></p></#list>
+        <@a.cards/>
+        <section>
+            <h2><@spring.message "queue.last"/></h2>
+            <#if snapshot.polls()?has_content><@a.poll snapshot.polls()?first/><#else><@spring.message "queue.empty"/></#if>
+            <#list working as row><@a.entry row/></#list>
+        </section>
+    </div>
+    <div class="dashboard">
     <section>
         <h2><@spring.message "x.title"/></h2>
         <#if xResult??>
@@ -50,4 +63,5 @@
             </#list>
         </table>
     </section>
+    </div>
 </@layout.page>
