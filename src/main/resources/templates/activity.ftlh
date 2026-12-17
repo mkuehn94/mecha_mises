@@ -11,10 +11,19 @@
 </div>
 <script src="<@spring.url "/live.js"/>" defer></script>
 </#macro>
+<#assign icons={
+"inbox":"M6 4h12l4 10v6H2v-6zM2 14h6l2 3h4l2-3h6",
+"working":"M13 2 4 14h7l-1 8 10-12h-8z",
+"retry":"M3 5v6h6M3 11a9 9 0 1 1 2 7",
+"cases":"M12 3 2 21h20zM12 10v4m0 3v.2",
+"review":"M9 5H4v16h16v-8M10 14v-3l9-9 3 3-9 9z",
+"sending":"M2 10 22 2l-8 20-3-9zM11 13 22 2",
+"uncertain":"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3l-1 2M12 17v.1"}>
 <#macro cards>
 <div class="tiles">
 <#list openQueues as queue>
     <a class="tile" href="<@spring.url "/queues"/>?queue=${queue}">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[queue]}"/></svg>
         <span><@spring.message "queue.${queue}"/></span>
         <#list snapshot.queues()?filter(q -> q.queue()==queue) as count>
             <strong>${count.total()}</strong>

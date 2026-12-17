@@ -13,7 +13,7 @@
 <body class="<#if menu>admin<#else>signin</#if>">
 <#if menu>
 <header>
-    <strong class="brand"><svg aria-hidden="true" viewBox="0 0 36 36" width="32" height="32"><rect width="36" height="36" rx="9" fill="currentColor"/><path d="M7 25V11l6 8 5-8 5 8 6-8v14" fill="none" stroke="var(--card)" stroke-width="3" stroke-linejoin="round"/></svg> Mecha Mises</strong>
+    <strong class="brand"><svg aria-hidden="true" viewBox="0 0 40 36" width="38" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 19Q20 5 30 19L28 26H12Z M12 22 5 19 3 12 M28 22 35 19 37 12 M10 23 5 25 3 29 M30 23 35 25 37 29 M14 26 10 29 9 33 M26 26 30 29 31 33 M3 12Q0 6 6 3L6 8 11 6Q10 14 3 12 M37 12Q40 6 34 3L34 8 29 6Q30 14 37 12"/><path d="M16 20h1m6 0h1" stroke="var(--accent)" stroke-width="3.5"/></svg><span>Mecha <b>Mises</b></span></strong>
         <#include "navigation.ftlh">
         <form class="themes" method="post" action="<@spring.url "/theme"/>" aria-label="<@spring.message "theme.title"/>">
             <small role="alert" hidden><@spring.message "theme.failed"/></small>
@@ -25,7 +25,7 @@
         <script defer src="<@spring.url "/theme.js"/>"></script>
         <form method="post" action="<@spring.url "/logout"/>">
             <@csrf/>
-            <button type="submit"><@spring.message "home.logout"/></button>
+            <button type="submit"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M11 3H4v18h7M9 12h12m-5-5 5 5-5 5"/></svg> <@spring.message "home.logout"/></button>
         </form>
 </header>
 <#else>
@@ -33,7 +33,12 @@
 </#if>
 <main>
     <#if menu>
-        <h1><@spring.message titleKey/></h1>
+        <#local art="terminal">
+        <#if ["wikis.title","persona.title","models.title","cases.title","drafts.title","chat.title"]?seq_contains(titleKey)><#local art="book"></#if>
+        <#if ["keys.title","provider.title","spending.title","settings.title"]?seq_contains(titleKey)><#local art="key"></#if>
+        <div class="page-title ${art}">
+            <h1><@spring.message titleKey/></h1>
+        </div>
     <#else>
         <p class="login-mark">MoltRepublic <span>/</span> Admin</p>
         <h1>Mecha <span>Mises</span></h1>

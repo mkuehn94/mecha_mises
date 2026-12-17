@@ -1,12 +1,14 @@
 :root {
     color-scheme: light dark;
-    --canvas: light-dark(#f4f6fb, #0d1526);
-    --card: light-dark(#fff, #151f34);
-    --surface: light-dark(#edf2fc, #202f4a);
-    --ink: light-dark(#172648, #eef4ff);
-    --quiet: light-dark(#526481, #b0c1db);
-    --line: light-dark(#dce3f0, #35455f);
-    --accent: light-dark(#244ec2, #98beff);
+    --canvas: light-dark(#f4f6f5, #090f12);
+    --card: light-dark(#ffffff, #101a1f);
+    --surface: light-dark(#e0f3ef, #16322f);
+    --ink: light-dark(#142b30, #f8f5ee);
+    --quiet: light-dark(#4c6166, #a5b9bb);
+    --line: light-dark(#d5dfe0, #2b3c42);
+    --accent: light-dark(#006859, #72dfce);
+    --copper: light-dark(#a33f10, #ff9959);
+    --series2: light-dark(#354ebe, #aabfff);
     --warning: light-dark(#9e481b, #ffbe88);
     --error: light-dark(#b51a36, #ffa1aa);
     --space: clamp(1rem, 3vw, 2rem);
@@ -85,7 +87,7 @@ input, textarea, select, button, .button {
     padding: .56rem .8rem;
     max-width: 100%;
 }
-input, textarea, select { margin-bottom: 1rem; display: block }
+input, textarea, select { border-color: light-dark(#76878b,#728a91); margin-bottom: 1rem; display: block }
 input:not([type=checkbox]):not([type=radio]), select { width: min(100%, 28rem) }
 textarea { width: 100%; resize: vertical }
 button, .button, summary { cursor: pointer; font-weight: 600 }
@@ -145,7 +147,6 @@ a.entry:hover { background: var(--surface) }
 :root {
     --series0: var(--accent);
     --series1: light-dark(#ae4614, #ffae72);
-    --series2: light-dark(#08725c, #6ae4b6);
     --series3: light-dark(#8a379c, #eab5ff);
 }
 .graphs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap: .75rem; margin-bottom: 1.25rem }
@@ -171,7 +172,7 @@ dialog section { margin: 0; border: 0; padding: .5rem }
     color-scheme: dark;
     --card: #0a1013;
     --accent: #ff914c;
-    --line: #364448;
+    --line: #728a91;
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(26rem, 37vw, 40rem);
     background: var(--card);
@@ -214,7 +215,7 @@ dialog section { margin: 0; border: 0; padding: .5rem }
 .signin h1 span { color: var(--accent) }
 .signin label { color: #d3dbdd; margin-bottom: .45rem }
 .signin input, .signin button { padding: .85rem 1rem; border-radius: .45rem }
-.signin input { background: #111b20; margin-bottom: 1.35rem }
+.signin input { border-color: #728a91; background: #111b20; margin-bottom: 1.35rem }
 .signin input:focus { outline: 1px solid #6edfd3; outline-offset: 0; border-color: #6edfd3 }
 .signin button { width: 100%; margin-top: .55rem; border: 0; font-size: 1rem; font-weight: 750 }
 .signin button::after { content: "→" / ""; float: right; font-size: 1.35rem; line-height: 1 }
@@ -246,4 +247,45 @@ nav a:hover svg, nav [aria-current] svg { color: currentColor }
     nav { grid-template-columns: repeat(2, minmax(0,1fr)); gap: .75rem .35rem }
     nav a { font-size: .8rem; padding: .45rem .25rem; gap: .38rem }
     nav h2 { margin-left: .25rem }
+}
+
+/* The control room shares the login's copper and teal palette. */
+
+.brand b, .admin .brand svg { color: var(--copper) }
+.admin .brand { margin: 0 .4rem .3rem; gap: .55rem; font-size: 1.24rem }
+.admin > header { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 4%, var(--card)),var(--card) 16%) }
+.admin > header button svg { vertical-align: -.2em; margin-right: .25rem }
+.admin main { padding-top: 1rem }
+.page-title {
+    position: relative; isolation: isolate; display: flex; align-items: center;
+    min-height: 6rem; padding-right: 8rem; margin-bottom: 1.2rem;
+    border-bottom: 1px solid var(--line);
+    background: radial-gradient(ellipse 14rem 100% at 92% 100%, color-mix(in srgb,var(--accent) 10%,transparent),transparent);
+}
+.page-title h1 { margin: 0; line-height: 1.15 }
+.page-title::before {
+    content: ""; width: 3rem; height: 3px; position: absolute;
+    bottom: -1px; border-radius: 2px; background: var(--copper);
+}
+.page-title::after {
+    content: ""; position: absolute; right: 0; bottom: -.9rem; z-index: -1;
+    width: 7.75rem; aspect-ratio: 1; background: url(crew.webp) left center/300% auto no-repeat;
+    opacity: .8; pointer-events: none;
+}
+.page-title.book::after { background-position: center }
+.page-title.key::after { background-position: right center }
+.tile svg { margin-bottom: .65rem }
+.tile strong { color: var(--ink) }
+.tile:is([href$="cases"],[href$="uncertain"]) svg { color: var(--copper) }
+.admin :is(section,.visual,.tile,article,main > form) { box-shadow: 0 2px 6px #0e282c06 }
+.admin button.primary { font-weight: 700 }
+.admin input:focus-visible, .admin textarea:focus-visible { outline-width: 2px }
+.admin :is(.tile, .visual, nav a, button) { transition: background-color .15s, border-color .15s }
+@media (min-width: 78rem) {
+    .tiles { grid-template-columns: repeat(7,minmax(0,1fr)) }
+}
+@media (max-width: 32rem) {
+    .page-title { min-height: 5rem; padding-right: 5rem }
+    .page-title::after { width: 5.3rem; bottom: -.45rem }
+    .page-title h1 { font-size: 1.42rem }
 }
