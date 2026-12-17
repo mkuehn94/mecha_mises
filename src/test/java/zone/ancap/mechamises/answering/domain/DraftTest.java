@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import zone.ancap.mechamises.answering.domain.Draft.Status.Approved;
@@ -63,9 +64,16 @@ class DraftTest {
         assertThatThrownBy(() -> approved.approve(OPERATOR, REVIEWED_AT))
                 .isInstanceOf(IllegalDraftTransitionException.class)
                 .hasMessage("Cannot approve a draft that is approved");
-        assertThatThrownBy(() -> approved.deny(OPERATOR, REVIEWED_AT))
+    }
+
+    @Test
+    void canStillBeWithdrawnUntilItIsPosted() {
+        assertThat(approvedDraft().deny(OPERATOR, REVIEWED_AT).status()).isEqualTo(new Denied(REVIEW));
+
+        Draft posted = approvedDraft().markPosted(REPLY);
+        assertThatThrownBy(() -> posted.deny(OPERATOR, REVIEWED_AT))
                 .isInstanceOf(IllegalDraftTransitionException.class)
-                .hasMessage("Cannot deny a draft that is approved");
+                .hasMessage("Cannot deny a draft that is posted");
     }
 
     @Test
@@ -122,7 +130,7 @@ class DraftTest {
     private static Draft pendingDraft() {
         DraftId id = new DraftId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
         PostId mention = new PostId("1001");
-        return Draft.write(id, mention, new ReplyText("Taxation is theft."), WRITTEN_AT);
+        return Draft.write(id, mention, new ReplyText("Taxation is theft."), List.of(), WRITTEN_AT);
     }
 
     private static Draft approvedDraft() {

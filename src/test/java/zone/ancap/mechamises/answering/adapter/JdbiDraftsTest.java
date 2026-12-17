@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.jdbi.v3.core.JdbiException;
 import org.junit.jupiter.api.Test;
@@ -15,14 +16,17 @@ import zone.ancap.mechamises.answering.domain.Operator;
 import zone.ancap.mechamises.answering.domain.PostId;
 import zone.ancap.mechamises.answering.domain.Reply;
 import zone.ancap.mechamises.answering.domain.ReplyText;
+import zone.ancap.mechamises.answering.domain.Source;
 
 class JdbiDraftsTest {
 
     private static final Instant WRITTEN_AT = Instant.parse("2026-12-17T10:00:00Z");
     private static final Instant LATER = WRITTEN_AT.plusSeconds(60);
     private static final Operator OPERATOR = new Operator("admin");
+    private static final List<Source> SOURCES =
+            List.of(new Source("Steuer als Raub", "Erste Stelle."), new Source("Inflation", "Zweite Stelle."));
     private static final Draft PENDING = Draft.write(
-            new DraftId(UUID.randomUUID()), new PostId("1001"), new ReplyText("Größe \"zählt\"."), WRITTEN_AT);
+            new DraftId(UUID.randomUUID()), new PostId("1001"), new ReplyText("Größe \"zählt\"."), SOURCES, WRITTEN_AT);
 
     private final JdbiDrafts drafts = new JdbiDrafts(TestDatabase.create());
 
@@ -48,7 +52,11 @@ class JdbiDraftsTest {
     @Test
     void refusesASecondDraftForTheSameMention() {
         Draft secondForSameMention = Draft.write(
-                new DraftId(UUID.randomUUID()), PENDING.mention(), new ReplyText("Another text."), WRITTEN_AT);
+                new DraftId(UUID.randomUUID()),
+                PENDING.mention(),
+                new ReplyText("Another text."),
+                List.of(),
+                WRITTEN_AT);
         drafts.save(PENDING);
 
         assertThatThrownBy(() -> drafts.save(secondForSameMention)).isInstanceOf(JdbiException.class);
@@ -56,8 +64,42 @@ class JdbiDraftsTest {
     }
 
     @Test
+    void listsDraftsThatStillNeedTheOperatorOldestFirst() {
+        Draft older = draft("1", WRITTEN_AT.minusSeconds(60));
+        Draft approved = draft("2", WRITTEN_AT).approve(OPERATOR, LATER);
+        Draft newer = draft("3", LATER);
+        drafts.save(newer);
+        drafts.save(approved);
+        drafts.save(older);
+        drafts.save(draft("4", WRITTEN_AT).deny(OPERATOR, LATER));
+
+        assertThat(drafts.open()).containsExactly(older, approved, newer);
+    }
+
+    @Test
+    void listsFinishedDraftsNewestDecisionFirst() {
+        Draft denied = draft("1", WRITTEN_AT).deny(OPERATOR, LATER);
+        Draft expired = draft("2", WRITTEN_AT).expireIfOverdue(Duration.ZERO, LATER.plusSeconds(20));
+        Draft posted = draft("3", WRITTEN_AT)
+                .approve(OPERATOR, LATER)
+                .markPosted(new Reply(new PostId("2002"), LATER.plusSeconds(10)));
+        drafts.save(PENDING);
+        drafts.save(denied);
+        drafts.save(expired);
+        drafts.save(posted);
+
+        assertThat(drafts.finished(10)).containsExactly(expired, posted, denied);
+        assertThat(drafts.finished(1)).containsExactly(expired);
+    }
+
+    @Test
     void findsNothingUnderAnUnknownId() {
         assertThat(drafts.find(new DraftId(UUID.randomUUID()))).isEmpty();
+    }
+
+    private static Draft draft(String mention, Instant writtenAt) {
+        return Draft.write(
+                new DraftId(UUID.randomUUID()), new PostId(mention), new ReplyText("Yes."), List.of(), writtenAt);
     }
 
     private void assertSurvivesStorage(Draft draft) {

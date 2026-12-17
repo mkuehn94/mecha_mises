@@ -6,7 +6,10 @@ public enum Category {
     SEARCH_TERMS(Provider.INFERENCE),
     REPLY(Provider.INFERENCE),
     X_MENTIONS(Provider.X),
-    X_PARENT_POSTS(Provider.X);
+    X_PARENT_POSTS(Provider.X),
+    X_REPLIES(Provider.X),
+    /** Checking whether a reply got through although posting it seemed to fail. */
+    X_OWN_POSTS(Provider.X);
 
     private final Provider provider;
 

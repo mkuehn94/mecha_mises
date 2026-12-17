@@ -4,8 +4,6 @@
 <@layout.page titleKey="home.title">
     <p><@spring.message "home.loggedInAs"/> <strong>${username}</strong></p>
 
-    <p><a href="<@spring.url "/settings"/>"><@spring.message "settings.title"/></a></p>
-
     <section>
         <h2><@spring.message "x.title"/></h2>
         <#if xResult??>
@@ -28,8 +26,28 @@
         </#if>
     </section>
 
-    <form method="post" action="<@spring.url "/logout"/>">
-        <@layout.csrf/>
-        <button type="submit"><@spring.message "home.logout"/></button>
-    </form>
+    <section>
+        <h2><@spring.message "limits.title"/></h2>
+        <table>
+            <#list limits as limit>
+                <tr>
+                    <th scope="row"><@spring.message "limits.${limit.name()}"/></th>
+                    <td>${limit.value()}</td>
+                    <td class="note"><#if limit.resetsAt()??><@spring.message "limits.resetsAt"/> ${limit.resetsAt()}</#if></td>
+                </tr>
+            </#list>
+        </table>
+    </section>
+
+    <section>
+        <h2><@spring.message "costs.title"/></h2>
+        <table>
+            <#list costs as cost>
+                <tr>
+                    <th scope="row"><@spring.message "costs.${cost.name()}"/></th>
+                    <td>${cost.value()}</td>
+                </tr>
+            </#list>
+        </table>
+    </section>
 </@layout.page>

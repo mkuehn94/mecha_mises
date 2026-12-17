@@ -17,6 +17,8 @@ import zone.ancap.mechamises.answering.application.Literature;
 import zone.ancap.mechamises.answering.application.MentionScreening;
 import zone.ancap.mechamises.answering.application.MentionSource;
 import zone.ancap.mechamises.answering.application.ReplyComposer;
+import zone.ancap.mechamises.answering.application.ReplyPublisher;
+import zone.ancap.mechamises.answering.application.ReviewDrafts;
 import zone.ancap.mechamises.answering.domain.Language;
 import zone.ancap.mechamises.audit.application.Expenses;
 import zone.ancap.mechamises.inference.application.LanguageModel;
@@ -68,9 +70,23 @@ class AnsweringConfiguration {
     }
 
     @Bean
-    MentionSource mentionSource(
-            XProperties x, XPrices prices, Connections connections, CurrentAccess access, Expenses expenses) {
-        return new XMentions(x.apiUrl(), prices, connections, access, expenses, CLOCK);
+    XAccess xAccess(XProperties properties, Connections connections, CurrentAccess access) {
+        return new XAccess(properties.apiUrl(), connections, access);
+    }
+
+    @Bean
+    MentionSource mentionSource(XAccess x, XPrices prices, Connections connections, Expenses expenses) {
+        return new XMentions(x, prices, connections, expenses, CLOCK);
+    }
+
+    @Bean
+    ReplyPublisher replyPublisher(XAccess x, XPrices prices, Expenses expenses) {
+        return new XReplies(x, prices, expenses, CLOCK);
+    }
+
+    @Bean
+    ReviewDrafts reviewDrafts(Drafts drafts, ReplyPublisher publisher, AnsweringSettings.Provider settings) {
+        return new ReviewDrafts(drafts, publisher, settings, CLOCK);
     }
 
     @Bean

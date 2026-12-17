@@ -20,8 +20,8 @@ public class ModelJobs implements MentionClassifier, SearchTermFinder, ReplyWrit
     /** The word the prompts ask for when a post is not serious or the sources do not answer the question. */
     private static final String DECLINED = "IGNORE";
 
-    /** Enough for a short answer by a model that thinks before it speaks. */
-    private static final int MAX_OUTPUT_TOKENS = 2000;
+    /** Enough for a short answer by a model that thinks before it speaks. Some think for more than 2000 tokens. */
+    private static final int MAX_OUTPUT_TOKENS = 4000;
 
     private final LanguageModel model;
     private final ModelSettings.Provider settings;

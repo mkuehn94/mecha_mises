@@ -4,6 +4,7 @@ import com.openai.core.JsonValue;
 import com.openai.models.completions.CompletionUsage;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -13,6 +14,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
+import zone.ancap.mechamises.inference.application.IncompleteAnswerException;
 import zone.ancap.mechamises.inference.application.LanguageModel;
 import zone.ancap.mechamises.inference.application.ModelUnavailableException;
 import zone.ancap.mechamises.inference.domain.Completion;
@@ -32,8 +34,19 @@ public class OpenAiLanguageModel implements LanguageModel {
                 .timeout(properties.timeout())
                 // When and whether to try again is decided in one place, by the caller.
                 .maxRetries(0)
+                .extraBody(routingFor(properties))
                 .build();
-        this.chatModel = OpenAiChatModel.builder().options(options).build();
+        this.chatModel = OpenAiChatModel.builder()
+                .options(options)
+                .httpClientBuilderCustomizer(client -> client.interceptor(new AnswerCheck()))
+                .build();
+    }
+
+    /** A field of Surplus Intelligence, which passes each request on to one of several providers. */
+    private static Map<String, Object> routingFor(InferenceProperties properties) {
+        return properties.blockedProviders().isEmpty()
+                ? Map.of()
+                : Map.of("providers_blocked", properties.blockedProviders());
     }
 
     @Override
@@ -60,6 +73,8 @@ public class OpenAiLanguageModel implements LanguageModel {
                 List.of(new SystemMessage(request.instructions()), new UserMessage(request.input())), options);
         try {
             return chatModel.call(prompt);
+        } catch (IncompleteAnswerException e) {
+            throw e;
         } catch (RuntimeException e) {
             // The client reports network, login, balance and protocol problems as various unchecked exceptions.
             throw new ModelUnavailableException("The model service did not answer for " + request.model(), e);
@@ -84,6 +99,7 @@ public class OpenAiLanguageModel implements LanguageModel {
                 return new BigDecimal(cost.asNumber().get().toString());
             }
         }
+        log.warn("The model service did not say what a call cost, so the model budget cannot count it");
         return BigDecimal.ZERO;
     }
 }

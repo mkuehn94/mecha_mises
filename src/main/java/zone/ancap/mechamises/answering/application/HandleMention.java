@@ -1,6 +1,7 @@
 package zone.ancap.mechamises.answering.application;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -13,6 +14,7 @@ import zone.ancap.mechamises.answering.domain.Mention;
 import zone.ancap.mechamises.answering.domain.PostId;
 import zone.ancap.mechamises.answering.domain.Question;
 import zone.ancap.mechamises.answering.domain.ReplyText;
+import zone.ancap.mechamises.answering.domain.Source;
 
 /**
  * Use case: a mention came in. It ends either as a draft awaiting review or as an ignored mention with a reason.
@@ -86,13 +88,13 @@ public class HandleMention {
     private void answer(Mention mention, AnsweringSettings current) {
         Question question = Question.from(mention, current.triage().mostCharacters());
         switch (composer.compose(question, current.maxReplyLength())) {
-            case Composition.Written(ReplyText text) -> saveDraft(mention, text);
+            case Composition.Written(ReplyText text, List<Source> sources) -> saveDraft(mention, text, sources);
             case Composition.Failed(Rejection rejection) -> ignore(mention, rejection);
         }
     }
 
-    private void saveDraft(Mention mention, ReplyText text) {
-        drafts.save(Draft.write(new DraftId(UUID.randomUUID()), mention.id(), text, clock.instant()));
+    private void saveDraft(Mention mention, ReplyText text, List<Source> sources) {
+        drafts.save(Draft.write(new DraftId(UUID.randomUUID()), mention.id(), text, sources, clock.instant()));
     }
 
     private void ignore(Mention mention, Rejection rejection) {

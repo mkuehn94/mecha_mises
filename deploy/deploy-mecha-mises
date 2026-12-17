@@ -74,4 +74,6 @@ is_healthy
 
 trap - ERR
 docker rm "$NAME-before" > /dev/null
+# The copy of the old database stays until the next deployment, readable only by root.
+chown --recursive root:root "$HOME_DIR/data.before"
 echo "$version is running"

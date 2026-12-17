@@ -101,7 +101,21 @@ class FakeServices
 
     @Override
     public void save(Draft draft) {
+        drafts.removeIf(old -> old.id().equals(draft.id()));
         drafts.add(draft);
+    }
+
+    @Override
+    public List<Draft> open() {
+        return drafts.stream()
+                .filter(draft -> draft.status() instanceof Draft.Status.Pending
+                        || draft.status() instanceof Draft.Status.Approved)
+                .toList();
+    }
+
+    @Override
+    public List<Draft> finished(int most) {
+        throw new UnsupportedOperationException();
     }
 
     @Override
@@ -117,6 +131,11 @@ class FakeServices
     @Override
     public void save(IgnoredMention ignoredMention) {
         ignored.add(ignoredMention);
+    }
+
+    @Override
+    public List<IgnoredMention> recent(int most) {
+        throw new UnsupportedOperationException();
     }
 
     @Override

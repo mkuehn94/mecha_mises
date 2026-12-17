@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -64,11 +65,11 @@ class XMentionsTest {
         when(connections.account()).thenReturn(Optional.of(new XAccount("77", "mecha_mises")));
         when(connections.connectedSince()).thenReturn(Optional.of(Instant.parse("2026-12-17T09:00:00.123Z")));
         when(access.token()).thenReturn("access");
+        URI apiUrl = URI.create("http://localhost:" + server.getAddress().getPort());
         mentions = new XMentions(
-                URI.create("http://localhost:" + server.getAddress().getPort()),
-                new XPrices(new BigDecimal("0.001"), new BigDecimal("0.005")),
+                new XAccess(apiUrl, connections, access),
+                new XPrices(new BigDecimal("0.001"), new BigDecimal("0.005"), new BigDecimal("0.01")),
                 connections,
-                access,
                 expenses,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
@@ -157,13 +158,26 @@ class XMentionsTest {
 
     @Test
     void saysSoWhenThereAreMoreMentionsThanItReads(CapturedOutput output) {
-        body = """
-                {"data":[{"id":"1","author_id":"42","text":"a"}],"meta":{"next_token":"abc"}}""";
+        String post = """
+                {"id":"1","author_id":"42","text":"a"}""";
+        body = "{\"data\":[" + String.join(",", Collections.nCopies(100, post))
+                + "],\"meta\":{\"next_token\":\"abc\"}}";
 
         mentions.newerThan(Optional.empty());
 
         assertThat(output).contains("WARN", "older ones are skipped");
         assertThat(requests).hasSize(1);
+    }
+
+    /** X sends a token for the next page even if there is nothing on it. */
+    @Test
+    void staysQuietWhenAPageIsNotFull(CapturedOutput output) {
+        body = """
+                {"data":[{"id":"1","author_id":"42","text":"a"}],"meta":{"next_token":"abc"}}""";
+
+        mentions.newerThan(Optional.empty());
+
+        assertThat(output).doesNotContain("WARN");
     }
 
     @Test

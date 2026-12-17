@@ -1,11 +1,8 @@
 package zone.ancap.mechamises.answering.adapter;
 
-import com.x.xdk.XApiException;
-import com.x.xdk.XClient;
 import com.x.xdk.clients.UsersClient.GetMentionsOptions;
 import com.x.xdk.models.Schemas;
 import java.math.BigDecimal;
-import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -17,7 +14,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.web.util.HtmlUtils;
 import zone.ancap.mechamises.answering.application.MentionSource;
-import zone.ancap.mechamises.answering.application.ServiceUnavailableException;
 import zone.ancap.mechamises.answering.domain.AuthorId;
 import zone.ancap.mechamises.answering.domain.Language;
 import zone.ancap.mechamises.answering.domain.Mention;
@@ -28,10 +24,7 @@ import zone.ancap.mechamises.audit.application.Expenses;
 import zone.ancap.mechamises.audit.domain.Category;
 import zone.ancap.mechamises.audit.domain.Expense;
 import zone.ancap.mechamises.xaccount.application.Connections;
-import zone.ancap.mechamises.xaccount.application.CurrentAccess;
 import zone.ancap.mechamises.xaccount.application.NotConnectedException;
-import zone.ancap.mechamises.xaccount.application.XRefusedException;
-import zone.ancap.mechamises.xaccount.application.XUnavailableException;
 import zone.ancap.mechamises.xaccount.domain.XAccount;
 
 /** Reads the mentions of the connected account with X's official Java SDK, and records what that costs. */
@@ -45,42 +38,42 @@ class XMentions implements MentionSource {
     private static final List<String> FIELDS =
             List.of("author_id", "display_text_range", "lang", "note_post", "referenced_posts");
     private static final List<String> WITH_REFERENCED_POSTS = List.of("referenced_posts");
-    private static final String PARENT = "replied_to";
     private static final Pattern LEADING_TAGS = Pattern.compile("^(?:@\\w+\\s*)*");
 
-    private final URI apiUrl;
+    private final XAccess x;
     private final XPrices prices;
     private final Connections connections;
-    private final CurrentAccess access;
     private final Expenses expenses;
     private final Clock clock;
 
-    XMentions(
-            URI apiUrl, XPrices prices, Connections connections, CurrentAccess access, Expenses expenses, Clock clock) {
-        this.apiUrl = apiUrl;
+    XMentions(XAccess x, XPrices prices, Connections connections, Expenses expenses, Clock clock) {
+        this.x = x;
         this.prices = prices;
         this.connections = connections;
-        this.access = access;
         this.expenses = expenses;
         this.clock = clock;
     }
 
     @Override
     public boolean isConnected() {
-        return connections.account().isPresent();
+        return x.isConnected();
     }
 
     @Override
     public List<Mention> newerThan(Optional<PostId> newestKnown) {
-        XAccount account = connections.account().orElseThrow(NotConnectedException::new);
-        Schemas.GetUsersMentionsResponse response = request(account, optionsFor(newestKnown));
+        XAccount account = x.account();
+        GetMentionsOptions options = optionsFor(newestKnown);
+        Schemas.GetUsersMentionsResponse response =
+                x.request(client -> client.users().getMentions(account.id(), options));
         List<Schemas.Post> posts = orEmpty(response.getData());
         List<Schemas.Post> referencedPosts = response.getIncludes() == null
                 ? List.of()
                 : orEmpty(response.getIncludes().getPosts());
-        recordCost(Category.X_MENTIONS, prices.mention(), posts.size());
+        recordCost(Category.X_MENTIONS, prices.ownRead(), posts.size());
         recordCost(Category.X_PARENT_POSTS, prices.otherPost(), referencedPosts.size());
-        if (response.getMeta() != null && response.getMeta().getNextToken() != null) {
+        if (posts.size() == MOST_MENTIONS
+                && response.getMeta() != null
+                && response.getMeta().getNextToken() != null) {
             log.warn(
                     "There are more than {} new mentions. Only the newest are read, older ones are skipped",
                     MOST_MENTIONS);
@@ -103,19 +96,6 @@ class XMentions implements MentionSource {
     private String startOfConnection() {
         Instant start = connections.connectedSince().orElseThrow(NotConnectedException::new);
         return start.truncatedTo(ChronoUnit.SECONDS).toString();
-    }
-
-    private Schemas.GetUsersMentionsResponse request(XAccount account, GetMentionsOptions options) {
-        try (XClient client = XClient.builder()
-                .baseUrl(apiUrl.toString())
-                .accessToken(access.token())
-                // When and whether to try again is decided in one place, by the polling.
-                .retry(false)
-                .build()) {
-            return client.users().getMentions(account.id(), options);
-        } catch (XApiException | XRefusedException | XUnavailableException e) {
-            throw new ServiceUnavailableException("X", e);
-        }
     }
 
     private void recordCost(Category category, BigDecimal price, int count) {
@@ -149,9 +129,7 @@ class XMentions implements MentionSource {
             int start = Math.min(visibleRange.getFirst().intValue(), length);
             return text.substring(text.offsetByCodePoints(0, start));
         }
-        boolean isReply =
-                orEmpty(post.getReferencedPosts()).stream().anyMatch(reference -> PARENT.equals(reference.getType()));
-        if (!isReply) {
+        if (XPosts.parentIdOf(post).isEmpty()) {
             return text;
         }
         log.warn(
@@ -162,11 +140,10 @@ class XMentions implements MentionSource {
 
     /** Finds the post the mention replies to. It is missing if it was deleted or is private. */
     private static Optional<ParentPost> parentOf(Schemas.Post post, List<Schemas.Post> referencedPosts) {
-        return orEmpty(post.getReferencedPosts()).stream()
-                .filter(reference -> PARENT.equals(reference.getType()))
-                .flatMap(reference -> referencedPosts.stream()
-                        .filter(candidate -> Objects.equals(candidate.getId(), reference.getId())))
-                .findFirst()
+        return XPosts.parentIdOf(post)
+                .flatMap(id -> referencedPosts.stream()
+                        .filter(candidate -> id.equals(candidate.getId()))
+                        .findFirst())
                 .map(parent -> new ParentPost(new PostId(parent.getId()), textOf(parent)));
     }
 

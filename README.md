@@ -7,9 +7,8 @@ literature, and posted only after a human has approved the reply.
 This project heavily relies on a lot of infrastructure built by https://github.com/otherfren
 for more details visit: https://moltrepublic.ai/
 
-**Status:** early. The bot looks up sources in the wiki and writes replies with a language model. An operator can log
-in and connect its X account. The bot then reads its mentions and drafts replies, but the drafts cannot be reviewed or
-posted yet.
+**Status:** early, but complete from mention to reply. The bot reads its mentions, looks up sources in the wiki and
+drafts replies. An operator reviews each draft and posts or denies it.
 
 ## Requirements
 

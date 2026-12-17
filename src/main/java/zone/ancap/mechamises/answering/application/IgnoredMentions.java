@@ -1,5 +1,6 @@
 package zone.ancap.mechamises.answering.application;
 
+import java.util.List;
 import zone.ancap.mechamises.answering.domain.IgnoredMention;
 import zone.ancap.mechamises.answering.domain.PostId;
 
@@ -7,6 +8,9 @@ import zone.ancap.mechamises.answering.domain.PostId;
 public interface IgnoredMentions {
 
     void save(IgnoredMention ignored);
+
+    /** Returns the mentions ignored last, newest first. */
+    List<IgnoredMention> recent(int most);
 
     boolean contains(PostId mention);
 }

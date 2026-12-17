@@ -1,11 +1,11 @@
 package zone.ancap.mechamises.inference.adapter;
 
+import java.math.BigDecimal;
 import java.time.Clock;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import zone.ancap.mechamises.audit.application.Expenses;
 import zone.ancap.mechamises.audit.domain.Category;
 import zone.ancap.mechamises.audit.domain.Expense;
+import zone.ancap.mechamises.inference.application.IncompleteAnswerException;
 import zone.ancap.mechamises.inference.application.LanguageModel;
 import zone.ancap.mechamises.inference.domain.Completion;
 import zone.ancap.mechamises.inference.domain.ModelRequest;
@@ -13,8 +13,6 @@ import zone.ancap.mechamises.inference.domain.Purpose;
 
 /** Passes requests on to a language model and records what each one cost. */
 class CostRecordingModel implements LanguageModel {
-
-    private static final Logger log = LoggerFactory.getLogger(CostRecordingModel.class);
 
     private final LanguageModel model;
     private final Expenses expenses;
@@ -28,12 +26,18 @@ class CostRecordingModel implements LanguageModel {
 
     @Override
     public Completion complete(ModelRequest request) {
-        Completion completion = model.complete(request);
-        if (completion.costInUsd().signum() == 0) {
-            log.warn("{} did not report a cost, so the model budget cannot count this call", request.model());
+        try {
+            Completion completion = model.complete(request);
+            record(request, completion.costInUsd());
+            return completion;
+        } catch (IncompleteAnswerException e) {
+            record(request, e.costInUsd());
+            throw e;
         }
-        expenses.record(new Expense(categoryOf(request.purpose()), completion.costInUsd(), clock.instant()));
-        return completion;
+    }
+
+    private void record(ModelRequest request, BigDecimal costInUsd) {
+        expenses.record(new Expense(categoryOf(request.purpose()), costInUsd, clock.instant()));
     }
 
     private static Category categoryOf(Purpose purpose) {

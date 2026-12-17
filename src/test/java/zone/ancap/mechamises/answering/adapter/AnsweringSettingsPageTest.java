@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import org.jdbi.v3.core.Jdbi;
@@ -29,7 +30,8 @@ import zone.ancap.mechamises.answering.domain.Triage;
 @AutoConfigureMockMvc
 class AnsweringSettingsPageTest {
 
-    private static final AnsweringSettings DEFAULTS = new AnsweringSettings(new Triage(3, 2000), 300, 280, 3);
+    private static final AnsweringSettings DEFAULTS =
+            new AnsweringSettings(new Triage(3, 2000), 300, 280, 3, Duration.ofHours(48));
 
     @Autowired
     private MockMvc mvc;
@@ -56,7 +58,8 @@ class AnsweringSettingsPageTest {
     void appliesAChangeAtOnceAndShowsWhoMadeIt() throws Exception {
         save("5").andExpect(redirectedUrl("/settings"));
 
-        assertThat(settings.current()).isEqualTo(new AnsweringSettings(new Triage(3, 2000), 300, 280, 5));
+        assertThat(settings.current())
+                .isEqualTo(new AnsweringSettings(new Triage(3, 2000), 300, 280, 5, Duration.ofHours(48)));
         showPage().andExpect(content().string(containsString("tester")));
     }
 
@@ -110,6 +113,7 @@ class AnsweringSettingsPageTest {
                 .param("MOST_CHARACTERS", "2000")
                 .param("OPENING_LENGTH", "300")
                 .param("MAX_REPLY_LENGTH", "280")
+                .param("REVIEW_HOURS", "48")
                 .param("MOST_TRIES", mostTries));
     }
 }

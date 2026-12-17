@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -37,7 +38,7 @@ class AnswerMentionsTest {
                     services,
                     services,
                     services,
-                    () -> new AnsweringSettings(new Triage(3, 100), 20, 40, 3),
+                    () -> new AnsweringSettings(new Triage(3, 100), 20, 40, 3, Duration.ofHours(48)),
                     Clock.fixed(Instant.parse("2026-12-17T10:00:00Z"), ZoneOffset.UTC)));
 
     @Test
@@ -168,6 +169,11 @@ class AnswerMentionsTest {
             return mentions.isEmpty()
                     ? Optional.empty()
                     : Optional.of(mentions.getLast().id());
+        }
+
+        @Override
+        public Optional<Mention> find(PostId id) {
+            return mentions.stream().filter(mention -> mention.id().equals(id)).findFirst();
         }
 
         @Override

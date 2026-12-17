@@ -14,6 +14,8 @@ public interface Inbox {
 
     Optional<PostId> newest();
 
+    Optional<Mention> find(PostId id);
+
     /** Returns the mentions that were neither answered with a draft nor ignored yet, oldest first. */
     List<Mention> waiting();
 }

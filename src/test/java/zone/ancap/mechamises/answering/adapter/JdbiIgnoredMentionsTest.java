@@ -33,6 +33,20 @@ class JdbiIgnoredMentionsTest {
                 .containsEntry("ignored_at", at.toEpochMilli());
     }
 
+    @Test
+    void listsTheNewestFirst() {
+        Instant at = Instant.parse("2026-12-17T10:00:00Z");
+        IgnoredMention older =
+                new IgnoredMention(new PostId("1"), new AuthorId("42"), IgnoreReason.NOT_SERIOUS, "fart", at);
+        IgnoredMention newer = new IgnoredMention(
+                new PostId("2"), new AuthorId("42"), IgnoreReason.GAVE_UP, "Failed", at.plusSeconds(1));
+        ignoredMentions.save(older);
+        ignoredMentions.save(newer);
+
+        assertThat(ignoredMentions.recent(10)).containsExactly(newer, older);
+        assertThat(ignoredMentions.recent(1)).containsExactly(newer);
+    }
+
     private Map<String, Object> storedRow() {
         return jdbi.withHandle(handle ->
                 handle.createQuery("SELECT * FROM ignored_mention").mapToMap().one());

@@ -2,6 +2,7 @@ package zone.ancap.mechamises.answering.domain;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -11,9 +12,12 @@ import java.util.Objects;
  * <p>A draft starts out pending. An operator approves or denies it; an approved draft is posted and becomes a
  * {@link Reply}. A denied draft is final, and a draft nobody reviews in time expires.
  *
+ * <p>An approved draft can be withdrawn as long as it is not posted.
+ *
  * <p>A draft never changes: every step returns the draft in its new status.
  */
-public record Draft(DraftId id, PostId mention, ReplyText text, Instant writtenAt, Status status) {
+public record Draft(
+        DraftId id, PostId mention, ReplyText text, List<Source> sources, Instant writtenAt, Status status) {
 
     /** Where a draft stands, together with the facts that only exist in that status. */
     public sealed interface Status {
@@ -37,12 +41,13 @@ public record Draft(DraftId id, PostId mention, ReplyText text, Instant writtenA
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(mention, "mention");
         Objects.requireNonNull(text, "text");
+        sources = List.copyOf(sources);
         Objects.requireNonNull(writtenAt, "writtenAt");
         Objects.requireNonNull(status, "status");
     }
 
-    public static Draft write(DraftId id, PostId mention, ReplyText text, Instant now) {
-        return new Draft(id, mention, text, now, new Status.Pending());
+    public static Draft write(DraftId id, PostId mention, ReplyText text, List<Source> sources, Instant now) {
+        return new Draft(id, mention, text, sources, now, new Status.Pending());
     }
 
     public Draft approve(Operator operator, Instant now) {
@@ -51,7 +56,9 @@ public record Draft(DraftId id, PostId mention, ReplyText text, Instant writtenA
     }
 
     public Draft deny(Operator operator, Instant now) {
-        requirePending("deny");
+        if (!(status instanceof Status.Approved)) {
+            requirePending("deny");
+        }
         return in(new Status.Denied(new Review(operator, now)));
     }
 
@@ -80,6 +87,6 @@ public record Draft(DraftId id, PostId mention, ReplyText text, Instant writtenA
     }
 
     private Draft in(Status newStatus) {
-        return new Draft(id, mention, text, writtenAt, newStatus);
+        return new Draft(id, mention, text, sources, writtenAt, newStatus);
     }
 }

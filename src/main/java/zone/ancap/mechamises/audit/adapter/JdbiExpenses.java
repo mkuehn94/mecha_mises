@@ -3,8 +3,8 @@ package zone.ancap.mechamises.audit.adapter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.List;
+import java.util.EnumMap;
+import java.util.Map;
 import org.jdbi.v3.core.Jdbi;
 import zone.ancap.mechamises.audit.application.Expenses;
 import zone.ancap.mechamises.audit.domain.Category;
@@ -33,23 +33,27 @@ public class JdbiExpenses implements Expenses {
     }
 
     @Override
-    public BigDecimal spentSince(Instant start, Provider provider) {
-        long nanoUsd = jdbi.withHandle(handle -> handle.createQuery("""
-                        SELECT COALESCE(SUM(nano_usd), 0) FROM expense
-                        WHERE spent_at >= :start AND category IN (<categories>)
-                        """)
+    public Map<Category, BigDecimal> spentByCategorySince(Instant start) {
+        var spent = new EnumMap<Category, BigDecimal>(Category.class);
+        for (Category category : Category.values()) {
+            spent.put(category, BigDecimal.ZERO);
+        }
+        jdbi.useHandle(handle -> handle.createQuery(
+                        "SELECT category, SUM(nano_usd) AS total FROM expense WHERE spent_at >= :start GROUP BY category")
                 .bind("start", start.toEpochMilli())
-                .bindList("categories", categoriesOf(provider))
-                .mapTo(Long.class)
-                .one());
-        return BigDecimal.valueOf(nanoUsd, DECIMAL_PLACES);
+                .map((row, context) -> Map.entry(
+                        Category.valueOf(row.getString("category")),
+                        BigDecimal.valueOf(row.getLong("total"), DECIMAL_PLACES)))
+                .forEach(entry -> spent.put(entry.getKey(), entry.getValue())));
+        return spent;
     }
 
-    private static List<String> categoriesOf(Provider provider) {
-        return Arrays.stream(Category.values())
-                .filter(category -> category.provider() == provider)
-                .map(Category::name)
-                .toList();
+    @Override
+    public BigDecimal spentSince(Instant start, Provider provider) {
+        return spentByCategorySince(start).entrySet().stream()
+                .filter(entry -> entry.getKey().provider() == provider)
+                .map(Map.Entry::getValue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /** Rounds up, so that the books never show less than was spent. */

@@ -44,6 +44,8 @@ mecha-mises:
     base-url: https://api.surplusintelligence.ai/v1
     api-key: ${INFERENCE_API_KEY:}
     timeout: 60s
+    # The service passes each request on to one of several providers. Google often breaks off in the middle of an answer.
+    blocked-providers: google
   # Each job has its own model and prompt, so that each can be changed on its own.
   models:
     classification:
@@ -63,10 +65,11 @@ mecha-mises:
     # Must be registered in the developer console of X, exactly as written here.
     callback-url: ${MECHA_MISES_PUBLIC_URL:https://ancap.zone/mecha_mises}/x/callback
     api-url: https://api.x.com
-  # What X charges for reading, in US dollars: https://docs.x.com/x-api/getting-started/pricing
+  # What X charges, in US dollars: https://docs.x.com/x-api/getting-started/pricing
   x-prices:
-    mention: 0.001
+    own-read: 0.001
     other-post: 0.005
+    reply: 0.010
   polling:
     enabled: ${POLLING_ENABLED:true}
     interval: 60s
@@ -82,6 +85,8 @@ mecha-mises:
     max-reply-length: 280
     # After this many failed tries, the bot gives up on a mention so that it does not hold up the others.
     most-tries: 3
+    # A draft nobody reviews expires after this many hours.
+    review-hours: 48
   # Hours and days follow the clock in UTC. Budgets are in US dollars.
   limits:
     drafts-per-hour: 10

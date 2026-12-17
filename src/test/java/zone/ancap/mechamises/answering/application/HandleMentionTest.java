@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -30,7 +31,8 @@ class HandleMentionTest {
     private static final Instant NOW = Instant.parse("2026-12-17T10:00:00Z");
     private static final PostId MENTION_ID = new PostId("1001");
     private static final AuthorId AUTHOR = new AuthorId("42");
-    private static final AnsweringSettings SETTINGS = new AnsweringSettings(new Triage(3, 100), 20, 40, 3);
+    private static final AnsweringSettings SETTINGS =
+            new AnsweringSettings(new Triage(3, 100), 20, 40, 3, Duration.ofHours(48));
 
     private static final String GOOD_REPLY = "Yes. See Rothbard, Power and Market.";
     private static final String REPLY_WITH_LINK = "Yes, see mises.org";
@@ -55,6 +57,7 @@ class HandleMentionTest {
         assertThat(services.drafts).singleElement().satisfies(draft -> {
             assertThat(draft.mention()).isEqualTo(MENTION_ID);
             assertThat(draft.text()).isEqualTo(new ReplyText(GOOD_REPLY));
+            assertThat(draft.sources()).isEqualTo(services.sources);
             assertThat(draft.writtenAt()).isEqualTo(NOW);
             assertThat(draft.status()).isEqualTo(new Draft.Status.Pending());
         });

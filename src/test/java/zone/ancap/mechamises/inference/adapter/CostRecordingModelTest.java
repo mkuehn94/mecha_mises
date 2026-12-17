@@ -1,6 +1,7 @@
 package zone.ancap.mechamises.inference.adapter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -8,21 +9,19 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import zone.ancap.mechamises.audit.application.Expenses;
 import zone.ancap.mechamises.audit.domain.Category;
 import zone.ancap.mechamises.audit.domain.Expense;
 import zone.ancap.mechamises.audit.domain.Provider;
+import zone.ancap.mechamises.inference.application.IncompleteAnswerException;
 import zone.ancap.mechamises.inference.domain.Completion;
 import zone.ancap.mechamises.inference.domain.ModelRequest;
 import zone.ancap.mechamises.inference.domain.Purpose;
 
-@ExtendWith(OutputCaptureExtension.class)
 class CostRecordingModelTest {
 
     private static final Instant NOW = Instant.parse("2026-12-17T10:00:00Z");
@@ -39,10 +38,17 @@ class CostRecordingModelTest {
     }
 
     @Test
-    void warnsWhenTheServiceDoesNotSayWhatACallCost(CapturedOutput output) {
-        ask(Purpose.REPLY, "0");
+    void recordsTheCostOfAnAnswerThatBrokeOff() {
+        var model = new CostRecordingModel(
+                request -> {
+                    throw new IncompleteAnswerException("broken off", new BigDecimal("0.001"));
+                },
+                new RecordedExpenses(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+        var request = new ModelRequest(Purpose.REPLY, "some-model", "Do it.", "input", 100);
 
-        assertThat(output).contains("WARN", "budget");
+        assertThatThrownBy(() -> model.complete(request)).isInstanceOf(IncompleteAnswerException.class);
+        assertThat(recorded).containsExactly(new Expense(Category.REPLY, new BigDecimal("0.001"), NOW));
     }
 
     private Completion ask(Purpose purpose, String cost) {
@@ -58,6 +64,11 @@ class CostRecordingModelTest {
         @Override
         public void record(Expense expense) {
             recorded.add(expense);
+        }
+
+        @Override
+        public Map<Category, BigDecimal> spentByCategorySince(Instant start) {
+            throw new UnsupportedOperationException();
         }
 
         @Override

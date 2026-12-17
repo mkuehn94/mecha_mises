@@ -6,7 +6,8 @@ public enum AnsweringSetting {
     MOST_CHARACTERS(50, 25_000),
     OPENING_LENGTH(50, 2_000),
     MAX_REPLY_LENGTH(50, 25_000),
-    MOST_TRIES(1, 20);
+    MOST_TRIES(1, 20),
+    REVIEW_HOURS(1, 720);
 
     private final int smallest;
     private final int largest;

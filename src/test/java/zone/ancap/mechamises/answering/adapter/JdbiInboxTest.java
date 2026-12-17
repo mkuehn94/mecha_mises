@@ -51,6 +51,15 @@ class JdbiInboxTest {
     }
 
     @Test
+    void findsAMentionById() {
+        Mention mention = mention("1001", Optional.empty());
+        inbox.addAll(List.of(mention));
+
+        assertThat(inbox.find(new PostId("1001"))).contains(mention);
+        assertThat(inbox.find(new PostId("1002"))).isEmpty();
+    }
+
+    @Test
     void countsFailedTriesPerMention() {
         inbox.addAll(List.of(mention("1", Optional.empty()), mention("2", Optional.empty())));
 
@@ -90,7 +99,8 @@ class JdbiInboxTest {
         inbox.addAll(List.of(
                 mention("1", Optional.empty()), mention("2", Optional.empty()), mention("3", Optional.empty())));
         new JdbiDrafts(jdbi)
-                .save(Draft.write(new DraftId(UUID.randomUUID()), new PostId("1"), new ReplyText("Yes."), NOW));
+                .save(Draft.write(
+                        new DraftId(UUID.randomUUID()), new PostId("1"), new ReplyText("Yes."), List.of(), NOW));
         new JdbiIgnoredMentions(jdbi)
                 .save(new IgnoredMention(new PostId("2"), AUTHOR, IgnoreReason.NOT_SERIOUS, "x", NOW));
 

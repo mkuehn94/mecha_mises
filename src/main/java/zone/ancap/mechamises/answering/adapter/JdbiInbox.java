@@ -74,6 +74,14 @@ class JdbiInbox implements Inbox, FailedTries {
     }
 
     @Override
+    public Optional<Mention> find(PostId id) {
+        return jdbi.withHandle(handle -> handle.createQuery("SELECT * FROM mention WHERE id = :id")
+                .bind("id", id.value())
+                .map((row, context) -> toMention(row))
+                .findOne());
+    }
+
+    @Override
     public List<Mention> waiting() {
         return jdbi.withHandle(handle -> handle.createQuery(WAITING)
                 .map((row, context) -> toMention(row))

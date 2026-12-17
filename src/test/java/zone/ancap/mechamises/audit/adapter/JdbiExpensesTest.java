@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import zone.ancap.mechamises.TestDatabase;
 import zone.ancap.mechamises.audit.domain.Category;
@@ -38,6 +39,21 @@ class JdbiExpensesTest {
         spend(Category.REPLY, "1", MIDNIGHT);
 
         assertThat(expenses.spentSince(MIDNIGHT, Provider.X)).isEqualByComparingTo("0.006");
+    }
+
+    @Test
+    void showsWhatEachCategoryCost() {
+        spend(Category.REPLY, "0.1", MIDNIGHT);
+        spend(Category.REPLY, "0.2", MIDNIGHT);
+        spend(Category.X_REPLIES, "0.01", MIDNIGHT);
+        spend(Category.X_MENTIONS, "1", MIDNIGHT.minusMillis(1));
+
+        Map<Category, BigDecimal> spent = expenses.spentByCategorySince(MIDNIGHT);
+
+        assertThat(spent).containsOnlyKeys(Category.values());
+        assertThat(spent.get(Category.REPLY)).isEqualByComparingTo("0.3");
+        assertThat(spent.get(Category.X_REPLIES)).isEqualByComparingTo("0.01");
+        assertThat(spent.get(Category.X_MENTIONS)).isEqualByComparingTo("0");
     }
 
     private void spend(Category category, String usd, Instant at) {

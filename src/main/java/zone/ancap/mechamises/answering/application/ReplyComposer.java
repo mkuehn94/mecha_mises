@@ -41,7 +41,7 @@ public class ReplyComposer {
     private Optional<Composition> write(Question question, List<Source> sources, int maxLength) {
         return writer.write(question, sources, maxLength).flatMap(text -> {
             try {
-                return Optional.of(new Composition.Written(ReplyText.fitting(text, maxLength)));
+                return Optional.of(new Composition.Written(ReplyText.fitting(text, maxLength), sources));
             } catch (UnacceptableReplyException problem) {
                 raiseAlarm(problem, text);
                 return rewrite(question, sources, maxLength, text, problem.getMessage());
@@ -54,7 +54,7 @@ public class ReplyComposer {
         return writer.rewrite(question, sources, maxLength, rejectedText, problem)
                 .map(text -> {
                     try {
-                        return new Composition.Written(ReplyText.fitting(text, maxLength));
+                        return new Composition.Written(ReplyText.fitting(text, maxLength), sources);
                     } catch (UnacceptableReplyException secondProblem) {
                         raiseAlarm(secondProblem, text);
                         return failed(IgnoreReason.NO_ACCEPTABLE_REPLY, secondProblem.getMessage());

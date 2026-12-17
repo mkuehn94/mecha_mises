@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.jdbi.v3.core.Jdbi;
 import org.junit.jupiter.api.Test;
 import zone.ancap.mechamises.TestDatabase;
+import zone.ancap.mechamises.answering.application.Gauge;
 import zone.ancap.mechamises.answering.domain.AuthorId;
 import zone.ancap.mechamises.answering.domain.Draft;
 import zone.ancap.mechamises.answering.domain.DraftId;
@@ -122,9 +123,27 @@ class LimitCheckTest {
         assertThat(check.mayRead()).isFalse();
     }
 
+    @Test
+    void reportsHowMuchOfEachLimitIsUsedAndWhenItStartsAgain() {
+        draft(BOB, EARLIER_TODAY);
+        draft(BOB, NOW);
+        spend(Category.REPLY, "0.25", EARLIER_TODAY);
+        Instant nextHour = Instant.parse("2026-12-17T11:00:00Z");
+        Instant midnight = Instant.parse("2026-12-18T00:00:00Z");
+
+        assertThat(check.gauges())
+                .containsExactly(
+                        new Gauge("DRAFTS_PER_HOUR", new BigDecimal("1"), new BigDecimal("2"), Optional.of(nextHour)),
+                        new Gauge("DRAFTS_PER_DAY", new BigDecimal("2"), new BigDecimal("4"), Optional.of(midnight)),
+                        new Gauge("PENDING_DRAFTS", new BigDecimal("2"), new BigDecimal("3"), Optional.empty()),
+                        new Gauge(
+                                "INFERENCE_BUDGET", new BigDecimal("0.25"), new BigDecimal("1"), Optional.of(midnight)),
+                        new Gauge("X_BUDGET", new BigDecimal("0"), new BigDecimal("1"), Optional.of(midnight)));
+    }
+
     private Draft draft(AuthorId author, Instant at) {
         PostId mention = receive(author);
-        Draft draft = Draft.write(new DraftId(UUID.randomUUID()), mention, new ReplyText("Yes."), at);
+        Draft draft = Draft.write(new DraftId(UUID.randomUUID()), mention, new ReplyText("Yes."), List.of(), at);
         drafts.save(draft);
         return draft;
     }

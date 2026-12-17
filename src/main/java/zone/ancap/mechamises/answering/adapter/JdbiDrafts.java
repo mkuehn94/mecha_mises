@@ -3,8 +3,10 @@ package zone.ancap.mechamises.answering.adapter;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jdbi.v3.core.Handle;
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.core.statement.Update;
 import zone.ancap.mechamises.answering.application.Drafts;
@@ -16,6 +18,7 @@ import zone.ancap.mechamises.answering.domain.PostId;
 import zone.ancap.mechamises.answering.domain.Reply;
 import zone.ancap.mechamises.answering.domain.ReplyText;
 import zone.ancap.mechamises.answering.domain.Review;
+import zone.ancap.mechamises.answering.domain.Source;
 
 /** Stores drafts in the database, one row each. Columns that do not apply to a draft's status are empty. */
 public class JdbiDrafts implements Drafts {
@@ -42,7 +45,7 @@ public class JdbiDrafts implements Drafts {
 
     @Override
     public void save(Draft draft) {
-        jdbi.useHandle(handle -> {
+        jdbi.useTransaction(handle -> {
             Update update = handle.createUpdate(SAVE)
                     .bind("id", draft.id().value().toString())
                     .bind("mention", draft.mention().value())
@@ -53,6 +56,7 @@ public class JdbiDrafts implements Drafts {
             bindExpiry(update, draft.status());
             bindReply(update, draft.status());
             update.execute();
+            saveSources(handle, draft);
         });
     }
 
@@ -60,8 +64,27 @@ public class JdbiDrafts implements Drafts {
     public Optional<Draft> find(DraftId id) {
         return jdbi.withHandle(handle -> handle.createQuery("SELECT * FROM draft WHERE id = :id")
                 .bind("id", id.value().toString())
-                .map((row, context) -> toDraft(row))
+                .map((row, context) -> toDraft(row, handle))
                 .findOne());
+    }
+
+    @Override
+    public List<Draft> open() {
+        return jdbi.withHandle(handle -> handle.createQuery(
+                        "SELECT * FROM draft WHERE status IN ('pending', 'approved') ORDER BY written_at")
+                .map((row, context) -> toDraft(row, handle))
+                .list());
+    }
+
+    @Override
+    public List<Draft> finished(int most) {
+        return jdbi.withHandle(handle -> handle.createQuery("""
+                        SELECT * FROM draft WHERE status IN ('posted', 'denied', 'expired')
+                        ORDER BY COALESCE(posted_at, expired_at, reviewed_at) DESC LIMIT :most
+                        """)
+                .bind("most", most)
+                .map((row, context) -> toDraft(row, handle))
+                .list());
     }
 
     @Override
@@ -97,11 +120,36 @@ public class JdbiDrafts implements Drafts {
         update.bind("postedAt", reply == null ? null : (Long) reply.postedAt().toEpochMilli());
     }
 
-    private static Draft toDraft(ResultSet row) throws SQLException {
+    /** Sources never change, so saving a draft again leaves them alone. */
+    private static void saveSources(Handle handle, Draft draft) {
+        for (int position = 0; position < draft.sources().size(); position++) {
+            Source source = draft.sources().get(position);
+            handle.createUpdate("""
+                            INSERT INTO draft_source (draft_id, position, title, passage)
+                            VALUES (:draft, :position, :title, :passage)
+                            ON CONFLICT (draft_id, position) DO NOTHING
+                            """)
+                    .bind("draft", draft.id().value().toString())
+                    .bind("position", position)
+                    .bind("title", source.title())
+                    .bind("passage", source.passage())
+                    .execute();
+        }
+    }
+
+    private static List<Source> sourcesOf(Handle handle, String draftId) {
+        return handle.createQuery("SELECT title, passage FROM draft_source WHERE draft_id = :id ORDER BY position")
+                .bind("id", draftId)
+                .map((row, context) -> new Source(row.getString("title"), row.getString("passage")))
+                .list();
+    }
+
+    private static Draft toDraft(ResultSet row, Handle handle) throws SQLException {
         return new Draft(
                 new DraftId(UUID.fromString(row.getString("id"))),
                 new PostId(row.getString("mention_id")),
                 new ReplyText(row.getString("text")),
+                sourcesOf(handle, row.getString("id")),
                 instant(row, "written_at"),
                 toStatus(row));
     }

@@ -14,6 +14,7 @@ class InferenceConfiguration {
 
     @Bean
     LanguageModel languageModel(InferenceProperties properties, Expenses expenses) {
-        return new CostRecordingModel(new OpenAiLanguageModel(properties), expenses, Clock.systemUTC());
+        LanguageModel model = new OpenAiLanguageModel(properties);
+        return new SecondTryModel(new CostRecordingModel(model, expenses, Clock.systemUTC()));
     }
 }

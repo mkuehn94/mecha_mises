@@ -1,5 +1,6 @@
 package zone.ancap.mechamises.answering.adapter;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Arrays;
@@ -9,6 +10,8 @@ import java.util.function.Supplier;
 import org.jdbi.v3.core.Handle;
 import org.jdbi.v3.core.Jdbi;
 import zone.ancap.mechamises.answering.application.DraftAllowance;
+import zone.ancap.mechamises.answering.application.Gauge;
+import zone.ancap.mechamises.answering.application.LimitReport;
 import zone.ancap.mechamises.answering.application.ReadingAllowance;
 import zone.ancap.mechamises.answering.domain.AuthorId;
 import zone.ancap.mechamises.answering.domain.IgnoreReason;
@@ -21,7 +24,7 @@ import zone.ancap.mechamises.policy.domain.Usage;
 import zone.ancap.mechamises.policy.domain.Usd;
 
 /** Holds what the bot has done and spent so far against the operator's limits. */
-class LimitCheck implements DraftAllowance, ReadingAllowance {
+class LimitCheck implements DraftAllowance, ReadingAllowance, LimitReport {
 
     private static final List<String> REASONS_THAT_COST_MONEY = Arrays.stream(IgnoreReason.values())
             .filter(IgnoreReason::costsMoney)
@@ -50,6 +53,37 @@ class LimitCheck implements DraftAllowance, ReadingAllowance {
     @Override
     public boolean mayRead() {
         return !spentToday(Provider.X, clock.instant()).isAtLeast(limits.get().dailyXBudget());
+    }
+
+    @Override
+    public List<Gauge> gauges() {
+        Instant now = clock.instant();
+        Instant today = Period.DAY.startOf(now);
+        Limits current = limits.get();
+        Optional<Instant> nextHour = Optional.of(Period.HOUR.resetAfter(now));
+        Optional<Instant> tomorrow = Optional.of(Period.DAY.resetAfter(now));
+        return jdbi.withHandle(handle -> List.of(
+                gauge(
+                        Limit.DRAFTS_PER_HOUR,
+                        draftsSince(handle, Period.HOUR.startOf(now)),
+                        current.draftsPerHour(),
+                        nextHour),
+                gauge(Limit.DRAFTS_PER_DAY, draftsSince(handle, today), current.draftsPerDay(), tomorrow),
+                gauge(Limit.PENDING_DRAFTS, pendingDrafts(handle), current.pendingDrafts(), Optional.empty()),
+                gauge(
+                        Limit.INFERENCE_BUDGET,
+                        spentToday(Provider.INFERENCE, now),
+                        current.dailyInferenceBudget(),
+                        tomorrow),
+                gauge(Limit.X_BUDGET, spentToday(Provider.X, now), current.dailyXBudget(), tomorrow)));
+    }
+
+    private static Gauge gauge(Limit limit, int used, int allowed, Optional<Instant> resetsAt) {
+        return new Gauge(limit.name(), BigDecimal.valueOf(used), BigDecimal.valueOf(allowed), resetsAt);
+    }
+
+    private static Gauge gauge(Limit limit, Usd used, Usd allowed, Optional<Instant> resetsAt) {
+        return new Gauge(limit.name(), used.amount(), allowed.amount(), resetsAt);
     }
 
     private Usage usageBy(AuthorId author, Instant now) {

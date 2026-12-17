@@ -2,8 +2,6 @@
 <#import "layout.ftlh" as layout>
 
 <@layout.page titleKey="settings.title">
-    <p><a href="<@spring.url "/"/>"><@spring.message "home.title"/></a></p>
-    <h2><@spring.message "settings.title"/></h2>
     <#if saved??>
         <p role="status"><@spring.message "settings.saved"/></p>
     </#if>

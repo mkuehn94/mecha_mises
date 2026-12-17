@@ -1,7 +1,11 @@
 package zone.ancap.mechamises.answering.adapter;
 
+import java.time.Instant;
+import java.util.List;
 import org.jdbi.v3.core.Jdbi;
 import zone.ancap.mechamises.answering.application.IgnoredMentions;
+import zone.ancap.mechamises.answering.domain.AuthorId;
+import zone.ancap.mechamises.answering.domain.IgnoreReason;
 import zone.ancap.mechamises.answering.domain.IgnoredMention;
 import zone.ancap.mechamises.answering.domain.PostId;
 
@@ -28,6 +32,20 @@ public class JdbiIgnoredMentions implements IgnoredMentions {
                 .bind("detail", ignored.detail())
                 .bind("ignoredAt", ignored.at().toEpochMilli())
                 .execute());
+    }
+
+    @Override
+    public List<IgnoredMention> recent(int most) {
+        return jdbi.withHandle(handle -> handle.createQuery(
+                        "SELECT * FROM ignored_mention ORDER BY ignored_at DESC LIMIT :most")
+                .bind("most", most)
+                .map((row, context) -> new IgnoredMention(
+                        new PostId(row.getString("mention_id")),
+                        new AuthorId(row.getString("author_id")),
+                        IgnoreReason.valueOf(row.getString("reason")),
+                        row.getString("detail"),
+                        Instant.ofEpochMilli(row.getLong("ignored_at"))))
+                .list());
     }
 
     @Override

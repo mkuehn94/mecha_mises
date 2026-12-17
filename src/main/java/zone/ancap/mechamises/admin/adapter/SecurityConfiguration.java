@@ -1,5 +1,6 @@
 package zone.ancap.mechamises.admin.adapter;
 
+import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -9,21 +10,43 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import zone.ancap.mechamises.admin.application.Accounts;
+import zone.ancap.mechamises.admin.application.LoginThrottle;
 
 /** Everything needs a login, except the login page itself and the health check. */
 @Configuration
 class SecurityConfiguration {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        return http.authorizeHttpRequests(requests -> requests.requestMatchers("/style.css", "/actuator/health")
-                        .permitAll()
-                        .anyRequest()
-                        .authenticated())
-                .formLogin(form -> form.loginPage("/login").permitAll())
+    SecurityFilterChain securityFilterChain(HttpSecurity http, LoginThrottle throttle) throws Exception {
+        return http.authorizeHttpRequests(
+                        requests -> requests.requestMatchers("/login", "/style.css", "/actuator/health")
+                                .permitAll()
+                                .anyRequest()
+                                .authenticated())
+                .formLogin(form -> form.loginPage("/login")
+                        .successHandler(clearing(throttle))
+                        .permitAll())
+                .addFilterBefore(new LoginThrottleFilter(throttle), UsernamePasswordAuthenticationFilter.class)
                 .logout(logout -> logout.permitAll())
                 .build();
+    }
+
+    @Bean
+    LoginThrottle loginThrottle() {
+        return new LoginThrottle(Clock.systemUTC());
+    }
+
+    /** Forgives earlier wrong passwords, then shows the page the operator wanted to see. */
+    private static AuthenticationSuccessHandler clearing(LoginThrottle throttle) {
+        var showPage = new SavedRequestAwareAuthenticationSuccessHandler();
+        return (request, response, login) -> {
+            throttle.succeeded(LoginThrottleFilter.clientOf(request));
+            showPage.onAuthenticationSuccess(request, response, login);
+        };
     }
 
     @Bean
