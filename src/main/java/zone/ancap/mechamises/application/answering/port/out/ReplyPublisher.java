@@ -23,5 +23,5 @@ public interface ReplyPublisher {
      *
      * @throws ServiceUnavailableException if that cannot be found out right now
      */
-    Optional<Reply> findReplyTo(PostId mention);
+    Optional<Reply> findReplyTo(PostId mention, ReplyText expected);
 }

@@ -2,6 +2,8 @@ package zone.ancap.mechamises.domain.answering;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -17,7 +19,29 @@ import java.util.Objects;
  * <p>A draft never changes: every step returns the draft in its new status.
  */
 public record Draft(
-        DraftId id, PostId mention, ReplyText text, List<Source> sources, Instant writtenAt, Status status) {
+        DraftId id,
+        PostId mention,
+        ReplyText text,
+        List<Source> sources,
+        Instant writtenAt,
+        Status status,
+        List<Revision> revisions) {
+    public record Revision(ReplyText previous, Operator editor, Instant at) {}
+
+    public int version() {
+        return revisions.size();
+    }
+
+    public void checkVersion(int expected) {
+        if (version() != expected) throw new ConcurrentModificationException("The draft has changed");
+    }
+
+    public Draft edit(ReplyText replacement, Operator editor, Instant now) {
+        requirePending("edit");
+        var history = new ArrayList<>(revisions);
+        history.add(new Revision(text, editor, now));
+        return new Draft(id, mention, replacement, sources, writtenAt, status, history);
+    }
 
     /** Where a draft stands, together with the facts that only exist in that status. */
     public sealed interface Status {
@@ -42,12 +66,13 @@ public record Draft(
         Objects.requireNonNull(mention, "mention");
         Objects.requireNonNull(text, "text");
         sources = List.copyOf(sources);
+        revisions = List.copyOf(revisions);
         Objects.requireNonNull(writtenAt, "writtenAt");
         Objects.requireNonNull(status, "status");
     }
 
     public static Draft write(DraftId id, PostId mention, ReplyText text, List<Source> sources, Instant now) {
-        return new Draft(id, mention, text, sources, now, new Status.Pending());
+        return new Draft(id, mention, text, sources, now, new Status.Pending(), List.of());
     }
 
     public Draft approve(Operator operator, Instant now) {
@@ -87,6 +112,6 @@ public record Draft(
     }
 
     private Draft in(Status newStatus) {
-        return new Draft(id, mention, text, sources, writtenAt, newStatus);
+        return new Draft(id, mention, text, sources, writtenAt, newStatus, revisions);
     }
 }

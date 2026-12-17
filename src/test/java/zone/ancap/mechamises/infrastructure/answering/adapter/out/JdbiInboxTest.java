@@ -133,6 +133,30 @@ class JdbiInboxTest {
                 h.execute("INSERT OR REPLACE INTO x_connection VALUES (1, ?, 'bot', 'token', 'token', 2, 1)", account));
     }
 
+    @Test
+    void reportsRunningStepsAndKeepsFailedAttempts() {
+        var steps = new JdbiSteps(jdbi, Clock.systemUTC());
+        inbox.addAll(List.of(mention("701", Optional.empty())));
+        ScopedValue.where(zone.ancap.mechamises.application.knowledge.service.QueryContext.MENTION, "701")
+                .run(() -> {
+                    steps.run("screening", () -> {
+                        assertThat(states()).containsExactly("running");
+                        return true;
+                    });
+                    org.assertj.core.api.Assertions.assertThatThrownBy(() -> steps.run("wiki", () -> {
+                                throw new IllegalStateException();
+                            }))
+                            .isInstanceOf(IllegalStateException.class);
+                });
+        assertThat(states()).containsExactly("done", "failed");
+    }
+
+    private List<String> states() {
+        return jdbi.withHandle(h -> h.createQuery("SELECT status FROM active_processing_step ORDER BY id")
+                .mapTo(String.class)
+                .list());
+    }
+
     private static Mention mention(String id, Optional<ParentPost> parent) {
         return new Mention(new PostId(id), AUTHOR, new PostText("Größe?"), Language.GERMAN, parent, true);
     }

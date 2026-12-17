@@ -1,0 +1,28 @@
+<#import "/spring.ftl" as spring>
+<#import "layout.ftlh" as layout>
+<#import "activity.ftlh" as a>
+<@layout.page titleKey="queues.title">
+<a href="<@spring.url "/queues"/>"><@spring.message "queue.all"/></a>
+<div data-live>
+<@a.refresh/>
+<section>
+    <#assign row=timeline.mention()>
+    <h2><@spring.message "queue.${row.queue()}"/> · #${row.id()}</h2>
+    <p>${row.text()}</p>
+    <small><@a.time row.received()/> · <@spring.message "queue.author"/> ${row.author()}
+    <#if row.poll()??> · <a href="<@spring.url "/queues"/>?poll=${row.poll()?c}">Poll #${row.poll()?c}</a></#if>
+    · <@spring.message "queue.failures"/> ${row.failures()}</small>
+    <#if row.reason()??><p>${row.reason()}</p></#if>
+</section>
+<section>
+    <h2><@spring.message "queue.steps"/></h2>
+    <#list timeline.steps() as step>
+    <div class="entry">
+        <small><@a.time step.started()/> · ${((step.finished()!now)-step.started())?c} ms · <@spring.message "queue.attempt"/> ${step.attempt()}</small>
+        <strong>${step.name()} · <@spring.message "queue.${step.status()}"/></strong>
+        <#if step.detail()??>${step.detail()}</#if>
+    </div>
+    <#else><@spring.message "queue.empty"/></#list>
+</section>
+</div>
+</@layout.page>
