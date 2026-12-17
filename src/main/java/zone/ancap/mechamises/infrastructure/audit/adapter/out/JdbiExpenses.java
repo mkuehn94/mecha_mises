@@ -25,14 +25,15 @@ public class JdbiExpenses implements Expenses {
 
     @Override
     public void record(Expense expense) {
-        String simulated = QueryContext.TEST.orElse(false) ? QueryContext.MENTION.orElse(null) : null;
+        String simulated =
+                QueryContext.TEST.orElse(false) && QueryContext.MENTION.isBound() ? QueryContext.MENTION.get() : null;
         jdbi.useHandle(handle -> handle.createUpdate("""
             INSERT INTO expense (x_account_id, category, nano_usd, spent_at, test_mention_id, model)
             VALUES (CASE WHEN :simulated IS NULL THEN (SELECT account_id FROM current_bot) ELSE 'testchat' END,
                     :category, :nanoUsd, :at, :simulated, :model)
             """)
                 .bind("simulated", simulated)
-                .bind("model", QueryContext.MODEL.orElse(null))
+                .bind("model", QueryContext.MODEL.isBound() ? QueryContext.MODEL.get() : null)
                 .bind("category", expense.category().name())
                 .bind("nanoUsd", toNanoUsd(expense.usd()))
                 .bind("at", expense.at().toEpochMilli())
