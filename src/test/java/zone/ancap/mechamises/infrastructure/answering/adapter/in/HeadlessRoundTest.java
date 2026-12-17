@@ -34,7 +34,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.json.JsonMapper;
 import zone.ancap.mechamises.application.admin.service.ManageKeys;
 import zone.ancap.mechamises.application.answering.port.in.Operations;
-import zone.ancap.mechamises.application.answering.port.out.CaseReviewer;
 import zone.ancap.mechamises.application.answering.port.out.Inbox;
 import zone.ancap.mechamises.application.answering.port.out.Literature;
 import zone.ancap.mechamises.application.answering.service.*;
@@ -46,6 +45,7 @@ import zone.ancap.mechamises.domain.answering.ReviewCase;
 import zone.ancap.mechamises.domain.answering.Source;
 import zone.ancap.mechamises.domain.inference.Completion;
 import zone.ancap.mechamises.domain.xaccount.*;
+import zone.ancap.mechamises.infrastructure.answering.adapter.out.ModelReviewer;
 
 @SpringBootTest(
         properties = {
@@ -81,7 +81,7 @@ class HeadlessRoundTest {
     ReviewCases cases;
 
     @MockitoBean
-    CaseReviewer reviewer;
+    ModelReviewer reviewer;
 
     @MockitoBean
     MentionPolling schedule;

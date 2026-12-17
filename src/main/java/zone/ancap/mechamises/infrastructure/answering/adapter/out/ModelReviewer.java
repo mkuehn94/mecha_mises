@@ -35,27 +35,31 @@ public record ModelReviewer(
         """;
 
     public Evaluation evaluate(ReviewCase item, Policy policy) {
-        var selected = models.current().models().review();
-        return ScopedValue.where(QueryContext.MENTION, item.mention())
-                .where(QueryContext.MODEL, selected)
-                .call(() -> steps.run("case_review", () -> review(item, policy, selected)));
+        var mention = inbox.find(new PostId(item.mention())).orElseThrow();
+        return evaluate(mention, item.text(), item.detail(), policy, steps);
     }
 
-    private Evaluation review(ReviewCase item, Policy policy, String selected) {
-        var mention = inbox.find(new PostId(item.mention())).orElseThrow();
+    public Evaluation evaluate(Mention mention, String prior, String detail, Policy policy, ProcessingSteps trace) {
+        var selected = models.current().models().review();
+        return ScopedValue.where(QueryContext.MENTION, mention.id().value())
+                .where(QueryContext.MODEL, selected)
+                .call(() -> trace.run("case_review", () -> review(mention, prior, detail, policy, selected)));
+    }
+
+    private Evaluation review(Mention mention, String prior, String detail, Policy policy, String selected) {
         var question = Question.from(mention, settings.current().triage().mostCharacters());
         var sources = literature.find(question.text().value(), question.language());
         if (sources.isEmpty() || operations.current().stopped())
-            return new Evaluation(selected, item.text(), "DEFER", BigDecimal.ZERO, sources, false);
+            return new Evaluation(selected, prior, "DEFER", BigDecimal.ZERO, sources, false);
         var input = ModelInput.about(question)
                 .withLanguage(question.language())
                 .withSources(sources)
                 .withMaxLength(settings.current().maxReplyLength())
-                .withRejectedReply(item.text(), item.detail());
+                .withRejectedReply(prior, detail);
         var instructions = prompts.current().reply().instructions() + "\n" + policy.prompt() + "\n" + FORMAT;
         var completion =
                 model.complete(new ModelRequest(Purpose.REVIEW, selected, instructions, input.toString(), 1500));
-        return parse(item.text(), selected, completion, sources);
+        return parse(prior, selected, completion, sources);
     }
 
     static Evaluation parse(String prior, String model, Completion answer, List<Source> sources) {
