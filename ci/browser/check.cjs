@@ -100,6 +100,21 @@ async function queues(page, js) {
     assert.equal(await author.inputValue(), '123');
 }
 
+async function editDuringRefresh(page, base) {
+    await page.goto(base + 'wikis');
+    await page.locator('details:has(input[name=endpoint]) summary').first().click();
+    const editor = page.locator('textarea[name=ignoredHeadings]').first();
+    await editor.fill('Local unsaved text');
+    const warning = page.locator('[data-disconnected]');
+    await page.route(base + 'wikis', route => route.abort(), {times: 1});
+    await page.clock.fastForward(11000);
+    await warning.waitFor({state: 'visible'});
+    await page.clock.fastForward(11000);
+    await warning.waitFor({state: 'hidden'});
+    assert.equal(await editor.inputValue(), 'Local unsaved text');
+    assert.ok(await editor.evaluate(el => document.activeElement === el));
+}
+
 async function testPages(page, base, label, locale) {
     const links = await page.locator('nav a').evaluateAll(nodes => nodes.map(a => a.href));
     assert.equal(await page.locator('nav a svg').count(), links.length);
@@ -154,6 +169,7 @@ async function exercise(browser, base, locale, js, width, x) {
         await review(page, base, path.join(work, 'browser.db'), x, js, locale === 'de-DE');
         await appearance(page, base, locale);
         await testPages(page, base, label, locale);
+        if (js) await editDuringRefresh(page, base);
         await page.locator('nav a[href$="/chat"]').click();
         await page.locator('form[method="post"][action$="/chat"] button[type=submit]').click();
         await page.locator('textarea[name=text]').waitFor();

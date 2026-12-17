@@ -1,10 +1,11 @@
+<#import "labels.ftlh" as labels>
 <#import "/spring.ftl" as spring>
 <#import "layout.ftlh" as layout>
 <#assign de=.lang=="de">
 <#macro events rows>
     <#list rows as e>
     <details>
-        <summary>#${e.revision()} · ${e.at()?string} · ${e.owner()?string} · ${e.actor()} · ${e.model()!} · $${e.cost()?c}</summary>
+        <summary>#${e.revision()} · ${e.at()?string} · <@labels.label "owner" e.owner()/> · ${e.actor()} · ${e.model()!} · $${e.cost()?c}</summary>
         <p>${e.text()}</p><p>${e.explanation()}</p><p class="passage">${e.evidence()}</p>
     </details>
     </#list>
@@ -19,7 +20,7 @@
         <#assign item=entry.item()>
         <section>
         <h2>#${item.mention()} · <@spring.message "ignored.${item.reason()?string}"/></h2>
-        <p class="note">${item.flaggedAt()?string} · ${item.owner()?string} · ${item.detail()}</p>
+        <p class="note">${item.flaggedAt()?string} · <@labels.label "owner" item.owner()/> · ${item.detail()}</p>
         <#if item.parent()??><blockquote class="parent">${item.parent()}</blockquote></#if>
         <blockquote>${item.question()}</blockquote>
         <a href="<@spring.url "/wikis"/>?mention=${item.mention()?url("UTF-8")}">${de?then("Quellen und Suche","Sources and queries")}</a>

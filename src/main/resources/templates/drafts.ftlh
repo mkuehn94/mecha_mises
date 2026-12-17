@@ -1,3 +1,4 @@
+<#import "labels.ftlh" as labels>
 <#import "/spring.ftl" as spring>
 <#import "layout.ftlh" as layout>
 
@@ -62,7 +63,7 @@
             <#if draft.status() == "approved">
                 <#list pendingChecks![] as check>
                     <#if check.draftId() == draft.id()>
-                        <p>${de?then("Automatische Prüfungen","Automatic checks")} ${check.attempts()} / ${checkPolicy.maxAttempts()} · ${check.status()?string}
+                        <p>${de?then("Automatische Prüfungen","Automatic checks")} ${check.attempts()} / ${checkPolicy.maxAttempts()} · <@labels.label "check" check.status()/>
                             <#if check.lastCheck()??> · ${check.lastCheck()?string}</#if>
                             <#if check.paging()> · ${de?then("Weitere Seiten offen","More pages pending")}</#if>
                         </p>

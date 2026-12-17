@@ -1,3 +1,4 @@
+<#import "labels.ftlh" as labels>
 <#import "/spring.ftl" as spring>
 <#assign openQueues=["inbox","working","retry","cases","review","sending","uncertain"]>
 <#assign queues=openQueues+["ignored","denied","expired","posted"]>
@@ -46,6 +47,6 @@
 <a class="entry" href="<@spring.url "/queues/"/>${row.id()?url("UTF-8")}">
     <small>#${row.id()} · <@spring.message "queue.author"/> ${row.author()} · <@time row.received()/></small>
     <span>${row.text()}</span>
-    <b><@spring.message "queue.${row.queue()}"/><#if row.step()??> · ${row.step()}</#if></b>
+    <b><@spring.message "queue.${row.queue()}"/><#if row.step()??> · <@labels.label "step" row.step()/></#if></b>
 </a>
 </#macro>
