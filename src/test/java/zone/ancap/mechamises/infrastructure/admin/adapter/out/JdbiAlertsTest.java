@@ -46,7 +46,7 @@ class JdbiAlertsTest {
                 .mapTo(String.class)
                 .one());
         assertThat(stored).doesNotContain("fake_test_only");
-        assertThat(alerts.secret()).isEqualTo("123:fake_test_only");
+        assertThat(alerts.secret(1)).isEqualTo("123:fake_test_only");
         assertThatThrownBy(() -> alerts.change(0, "-123", "", rules, "test"))
                 .isInstanceOf(java.util.ConcurrentModificationException.class);
     }
