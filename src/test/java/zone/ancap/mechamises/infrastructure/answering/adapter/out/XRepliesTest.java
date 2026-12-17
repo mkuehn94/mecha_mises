@@ -76,7 +76,9 @@ class XRepliesTest {
     void resumesWithTheOriginalPageSizeAfterConfigurationChanges() {
         status = 200;
         body = "{}";
-        db.useHandle(h -> h.execute("INSERT INTO reply_check VALUES('77','1001','next',12)"));
+        db.useHandle(
+                h -> h.execute(
+                        "INSERT INTO reply_check (x_account_id,mention_id,next_token,page_size) VALUES('77','1001','next',12)"));
         new JdbiReplyChecks(db)
                 .save(new zone.ancap.mechamises.domain.answering.CheckPolicy("", 0, true, 0, 20, 3, 7), "admin");
         assertThat(replies.findReplyTo(MENTION, TEXT)).isEmpty();
@@ -149,6 +151,69 @@ class XRepliesTest {
         assertThat(requests).hasSize(4).allMatch(r -> r.startsWith("GET "));
         assertThat(requests.getLast()).contains("pagination_token=p3");
         assertThatThrownBy(() -> replies.findReplyTo(MENTION, TEXT)).isInstanceOf(ServiceUnavailableException.class);
+    }
+
+    private static final String MATCH = """
+        {"id":"2002","text":"y","created_at":"2026-12-17T09:58:00.000Z",
+        "referenced_posts":[{"type":"replied_to","id":"1001"}]}
+        """;
+
+    @Test
+    void keepsConflictingMatchesOpenEvenOnOnePage() {
+        status = 200;
+        body = """
+            {"data":[%s,%s]}
+            """.formatted(MATCH, MATCH.replace("2002", "2003"));
+        assertThatThrownBy(() -> replies.findReplyTo(MENTION, new ReplyText("y")))
+                .isInstanceOf(ServiceUnavailableException.class)
+                .hasMessageContaining("multiple");
+        assertThat(requests).allMatch(r -> r.startsWith("GET "));
+    }
+
+    @Test
+    void refusesToConfirmOnAPartialPage() {
+        status = 200;
+        body = """
+            {"data":[%s],"errors":[{"title":"Partial response"}]}
+            """.formatted(MATCH);
+        assertThatThrownBy(() -> replies.findReplyTo(MENTION, new ReplyText("y")))
+                .isInstanceOf(ServiceUnavailableException.class)
+                .hasMessageContaining("partial");
+    }
+
+    @Test
+    void keepsTheFirstMatchAcrossRoundsAndDetectsAnotherOnTheNextPage() {
+        status = 200;
+        body = """
+            {"data":[%s],"meta":{"next_token":"next"}}
+            """.formatted(MATCH);
+        var expected = new ReplyText("y");
+        assertThatThrownBy(() -> replies.findReplyTo(MENTION, expected))
+                .isInstanceOf(ServiceUnavailableException.class)
+                .hasMessageContaining("incomplete");
+        body = """
+            {"data":[%s]}
+            """.formatted(MATCH.replace("2002", "2003"));
+        assertThatThrownBy(() -> replies.findReplyTo(MENTION, expected))
+                .isInstanceOf(ServiceUnavailableException.class)
+                .hasMessageContaining("multiple");
+        assertThat(requests.getLast()).contains("pagination_token=next");
+        assertThat(requests).allMatch(r -> r.startsWith("GET "));
+    }
+
+    @Test
+    void confirmsASingleRepeatedMatchOnlyAfterAnEmptyLastPage() {
+        status = 200;
+        body = """
+            {"data":[%s],"meta":{"next_token":"next"}}
+            """.formatted(MATCH);
+        var expected = new ReplyText("y");
+        assertThatThrownBy(() -> replies.findReplyTo(MENTION, expected))
+                .isInstanceOf(ServiceUnavailableException.class);
+        body = "{}";
+        assertThat(replies.findReplyTo(MENTION, expected))
+                .contains(new Reply(new PostId("2002"), Instant.parse("2026-12-17T09:58:00Z")));
+        assertThat(replies.findReplyTo(MENTION, expected)).isEmpty();
     }
 
     private int pagesBeforeMatch;
