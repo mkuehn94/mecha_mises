@@ -18,6 +18,10 @@ public record Dashboard(Range range, Map<String, Chart> charts) {
                         now,
                         Duration.ofHours(count == 1 ? 1 : 24).toMillis());
             }
+            return customPeriod(now);
+        }
+
+        private Range customPeriod(long now) {
             if (start == null || end == null || start.isAfter(end) || start.getYear() < 1970 || end.getYear() > 9999)
                 throw invalid();
             long from = start.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli();
