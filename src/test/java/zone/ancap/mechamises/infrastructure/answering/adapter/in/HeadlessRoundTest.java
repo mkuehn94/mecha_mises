@@ -133,6 +133,7 @@ class HeadlessRoundTest {
         automatic(true);
         var fixture = new JsonMapper().readValue(fixture("german-answer"), GermanAnswer.class);
         when(model.complete(any())).thenReturn(fixture.query(), fixture.answer());
+        when(wiki.checkAvailable()).thenAnswer(call -> java.util.EnumSet.allOf(Language.class));
         when(wiki.find("Inflation", Language.GERMAN)).thenReturn(fixture.sources());
     }
 
