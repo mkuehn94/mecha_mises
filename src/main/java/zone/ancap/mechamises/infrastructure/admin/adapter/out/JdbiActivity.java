@@ -14,7 +14,8 @@ class JdbiActivity implements Activity {
         WITH entries AS (
             SELECT m.id, m.author_id, m.text, m.received_at, m.poll_id, m.failed_tries,
                    s.name, i.reason, CASE
-                   WHEN i.mention_id IS NOT NULL THEN 'ignored'
+                   WHEN i.mention_id IN (SELECT mention_id FROM active_review_case) THEN 'cases'
+                   WHEN i.mention_id IS NOT NULL AND d.status IS NULL THEN 'ignored'
                    WHEN d.status IN ('denied','expired','posted') THEN d.status
                    WHEN s.name='case_review' AND s.status='running' THEN 'cases'
                    WHEN s.name='publish' AND s.status='running' THEN 'sending'
