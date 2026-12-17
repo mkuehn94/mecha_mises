@@ -54,14 +54,17 @@ public class ReviewDrafts {
     }
 
     public synchronized void requestPublication(DraftId id, Operator by, int version, UUID requestId, boolean retry) {
-        expireOverdue();
-        Draft draft = get(id);
-        draft.checkVersion(version);
-        boolean allowed = retry ? draft.status() instanceof Status.Approved : draft.status() instanceof Status.Pending;
-        if (!allowed || !drafts.claim(requestId, draft, by, retry)) {
-            throw new ConcurrentModificationException("Duplicate request or changed draft");
+        try (var session = AccountSession.use()) {
+            expireOverdue();
+            Draft draft = get(id);
+            draft.checkVersion(version);
+            boolean allowed =
+                    retry ? draft.status() instanceof Status.Approved : draft.status() instanceof Status.Pending;
+            if (!allowed || !drafts.claim(requestId, draft, by, retry)) {
+                throw new ConcurrentModificationException("Duplicate request or changed draft");
+            }
+            post(id, by, version);
         }
-        post(id, by, version);
     }
 
     /** Approves a draft and posts it. Does nothing if it is posted already. */
