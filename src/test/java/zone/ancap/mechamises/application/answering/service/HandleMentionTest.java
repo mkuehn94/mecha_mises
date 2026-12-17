@@ -108,6 +108,23 @@ class HandleMentionTest {
     }
 
     @Test
+    void ignoresAutomaticallyInsertedTagsBeforeAnyPaidWork() {
+        Mention automatic = new Mention(
+                MENTION_ID,
+                AUTHOR,
+                new PostText("@mecha_mises is tax theft?"),
+                Language.ENGLISH,
+                Optional.empty(),
+                false);
+
+        handleMention.handle(automatic);
+
+        assertIgnored(IgnoreReason.NOT_ADDRESSED, "X added the tag by itself, the author did not type it");
+        assertThat(services.paidCalls).isEmpty();
+        assertThat(services.failedTries).isEmpty();
+    }
+
+    @Test
     void spendsNothingOnceALimitIsReached() {
         services.limitReached = Optional.of("DRAFTS_PER_HOUR");
 
