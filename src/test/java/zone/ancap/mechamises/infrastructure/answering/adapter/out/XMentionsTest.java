@@ -215,6 +215,28 @@ class XMentionsTest {
         assertThat(requests.getLast()).contains("since_id=1003").doesNotContain("pagination_token");
     }
 
+    @Test
+    void replacesAnExpiredPartialWindowAndStaleCursor() {
+        var db = TestDatabase.create();
+        var clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        var ops = new JdbiOperations(db, true, java.time.Duration.ofSeconds(60), java.time.Duration.ofHours(1));
+        var source = new PagedMentions(mentions, db, new JdbiInbox(db, clock), () -> true, clock, ops);
+        db.useHandle(h -> {
+            h.execute("INSERT INTO poll_run(id,x_account_id,started_at) VALUES (10,'',100)");
+            h.execute(
+                    "INSERT INTO polling_state(x_account_id,since_id,poll_id,started_at,next_token) VALUES ('','1',10,100,'stale')");
+            h.execute(
+                    "INSERT INTO mention(x_account_id,id,author_id,text,language,addresses_bot,received_at) VALUES ('','1','42','old','ENGLISH',1,99)");
+        });
+        body = "{}";
+        source.fetch();
+        assertThat(requests.getLast()).contains("start_time=").doesNotContain("since_id", "pagination_token");
+        db.useHandle(h -> assertThat(h.createQuery("SELECT error FROM poll_run WHERE id=10")
+                        .mapTo(String.class)
+                        .one())
+                .isEqualTo("EXPIRED"));
+    }
+
     private boolean isAddressed(String reply, String visibleRange) {
         body = """
                 {"data":[{"id":"1","author_id":"42","text":"%s","display_text_range":%s,
