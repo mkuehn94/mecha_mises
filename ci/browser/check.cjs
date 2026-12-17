@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {setTimeout: delay} = require('node:timers/promises');
+const {appearance} = require('./appearance.cjs');
 const {localX, connect, review} = require('./review.cjs');
 const {chromium} = require('playwright-core');
 
@@ -99,20 +100,20 @@ async function queues(page, js) {
     assert.equal(await author.inputValue(), '123');
 }
 
-async function testPages(page, base, label) {
+async function testPages(page, base, label, locale) {
     const links = await page.locator('nav a').evaluateAll(nodes => nodes.map(a => a.href));
     assert.equal(await page.locator('nav a svg').count(), links.length);
     assert.equal(await page.locator('nav h2').count(), 4);
     for (const name of ['chat', 'wikis', 'models', 'models/provider', 'settings', 'keys', 'cases', 'drafts', 'queues', 'alerts']) {
         assert.ok(links.includes(base + name), 'Missing tab ' + name);
     }
-    for (const url of [...links, base + 'operations', base + 'settings/spending']) {
+    const charts = ['mentions', 'queues', 'latency', 'answers', 'wiki', 'costs'];
+    for (const url of [...links, ...charts.map(name => base + 'stats/' + name)]) {
         const result = await page.goto(url);
         assert.equal(result.status(), 200, label + ': ' + url);
         assert.equal(page.url(), url, 'Unexpected redirect from ' + url);
         await page.locator('main h1').waitFor();
-        const width = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-        assert.ok(width <= 1, label + ': overflow by ' + width + 'px at ' + url);
+        await appearance(page, base, locale);
     }
 }
 
@@ -138,6 +139,7 @@ async function exercise(browser, base, locale, js, width, x) {
         assert.ok(art.x + art.width <= form.x + 1 || art.y + art.height <= form.y + 1);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         await page.screenshot({path: path.join(reports, 'login-' + label + '.png')});
+        await appearance(page, base, locale);
         await page.fill('#username', 'browser');
         await page.fill('#password', password);
         await page.locator('button[type=submit]').click();
@@ -150,10 +152,12 @@ async function exercise(browser, base, locale, js, width, x) {
         await chart(page, js);
         await queues(page, js);
         await review(page, base, path.join(work, 'browser.db'), x, js, locale === 'de-DE');
-        await testPages(page, base, label);
+        await appearance(page, base, locale);
+        await testPages(page, base, label, locale);
         await page.locator('nav a[href$="/chat"]').click();
         await page.locator('form[method="post"][action$="/chat"] button[type=submit]').click();
         await page.locator('textarea[name=text]').waitFor();
+        await appearance(page, base, locale);
         await page.reload();
         assert.equal(await page.locator('select[name=id] option').count(), ++exercise.created);
         await page.locator('form[action$="/logout"] button').click();
@@ -178,8 +182,8 @@ async function main() {
         const base = await address(server);
         browser = await chromium.launch({executablePath: process.env.CHROMIUM_BIN});
         for (const js of [true, false]) {
-            await exercise(browser, base, 'de-DE', js, 1440, x);
-            await exercise(browser, base, 'en-US', js, 360, x);
+            await exercise(browser, base, 'de-DE', js, js ? 1440 : 320, x);
+            await exercise(browser, base, 'en-US', js, js ? 360 : 1280, x);
         }
         assert.deepEqual(x.unexpected, []);
         assert.equal(x.posts.length, 4);
