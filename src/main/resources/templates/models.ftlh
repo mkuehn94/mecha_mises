@@ -16,7 +16,7 @@
 <@layout.page titleKey="models.title">
     <#if RequestParameters.saved??><p role="status"><@spring.message "settings.saved"/></p></#if>
     <#if RequestParameters.invalid??>
-        <p role="alert">${de?then("Zuordnung nicht mehr gültig. Bitte erneut auswählen.", "Selection out of date. Please choose again.")}</p>
+        <p role="alert">${de?then("Eingaben ungültig oder veraltet. Bitte prüfen.", "Invalid or outdated settings. Please check your entries.")}</p>
     </#if>
     <#if options.stale()>
         <p role="alert">${de?then("Modellliste nicht erreichbar. Letzter bekannter Stand.", "Unavailable model catalog. Showing last known values.")}</p>
@@ -33,6 +33,22 @@
         <@field "searchTerms" de?then("Suchbegriffe","Search terms") current.searchTerms()/>
         <@field "reply" de?then("Antwortentwurf","Reply") current.reply()/>
         <@field "review" de?then("Grenzfallprüfung","Review") current.review()/>
+        <button type="submit" class="primary"><@spring.message "settings.save"/></button>
+    </form>
+    <form method="post" action="<@spring.url "/models/instructions"/>">
+        <@layout.csrf/>
+        <h2>${de?then("Anweisungen und Anbieter","Instructions and providers")}</h2>
+        <input type="hidden" name="version" value="${instructions.version()?c}">
+        <label>${de?then("Klassifikation","Classification")}
+            <textarea name="classification" rows="9" maxlength="32000" required>${instructions.classification()}</textarea>
+        </label>
+        <p class="note">${de?then("Die Antwort IGNORE verwirft die Mention.", "An IGNORE response discards the mention.")}</p>
+        <label>${de?then("Suchbegriffe","Search terms")}
+            <textarea name="searchTerms" rows="7" maxlength="32000" required>${instructions.searchTerms()}</textarea>
+        </label>
+        <label>${de?then("Blockierte Anbieter für alle Aufgaben (kommagetrennt)","Blocked providers for all tasks (comma-separated)")}
+            <input name="blockedProviders" value="${instructions.blockedProviders()?join(", ")}">
+        </label>
         <button type="submit" class="primary"><@spring.message "settings.save"/></button>
     </form>
 </@layout.page>
