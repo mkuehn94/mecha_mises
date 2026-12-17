@@ -34,7 +34,7 @@ class ManageKeysTest {
         var read = Set.of(Permission.READ);
         var child = keys.create(actor, "child", read, UNTIL);
         assertThat(child.key().owner()).isEqualTo("admin");
-        assertThat(child.key().createdBy()).isEqualTo(parent.key().getName());
+        assertThat(child.key().createdBy()).isEqualTo(parent.key().actorName());
         assertThat(child.toString()).doesNotContain(child.secret());
         assertThatThrownBy(() -> keys.create(actor, "x", read, UNTIL.plusMillis(1)))
                 .isInstanceOf(SecurityException.class);

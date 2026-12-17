@@ -15,10 +15,8 @@ public record ApiKey(
         Instant createdAt,
         Instant expiresAt,
         Instant lastUsedAt,
-        Instant revokedAt)
-        implements java.security.Principal {
-    @Override
-    public String getName() {
+        Instant revokedAt) {
+    public String actorName() {
         return "key:" + id;
     }
 

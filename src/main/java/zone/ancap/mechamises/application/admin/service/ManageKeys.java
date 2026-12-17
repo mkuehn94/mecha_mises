@@ -24,7 +24,7 @@ public class ManageKeys {
         }
 
         public static Actor key(ApiKey key) {
-            return new Actor("key:" + key.id(), Optional.of(key));
+            return new Actor(key.actorName(), Optional.of(key));
         }
 
         void check(ApiKey target, Instant now) {
