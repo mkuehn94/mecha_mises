@@ -2,6 +2,7 @@
 <#import "layout.ftlh" as layout>
 
 <@layout.page titleKey="ignored.title">
+    <p><a href="<@spring.url '/failed'/>"><@spring.message "failed.title"/></a></p>
     <#list mentions as ignored>
         <article>
             <p><strong><@spring.message "ignored.${ignored.reason()}"/></strong> · ${ignored.at()}</p>
