@@ -1,0 +1,65 @@
+package zone.ancap.mechamises.infrastructure.knowledge.adapter.in;
+
+import static org.hamcrest.Matchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.time.Instant;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
+import zone.ancap.mechamises.application.admin.service.ManageKeys;
+import zone.ancap.mechamises.application.admin.service.ManageKeys.Actor;
+import zone.ancap.mechamises.domain.admin.ApiKey.Permission;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class WikiControllerTest {
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    ManageKeys keys;
+
+    @Test
+    void exposesBothServersAndNeverReturnsTheApiKey() throws Exception {
+        var auth = "Bearer "
+                + keys.create(
+                                Actor.operator("admin"),
+                                "Wiki",
+                                Set.of(Permission.CONFIGURE, Permission.READ),
+                                Instant.now().plusSeconds(600))
+                        .secret();
+        mvc.perform(get("/wikis").with(user("admin")).locale(Locale.GERMAN))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Abfragen")))
+                .andExpect(content().string(containsString("liberty-wiki-en")));
+        String update = """
+            {"language":"DE","version":0,"endpoint":"https://wiki.example.org/mcp","enabled":true,
+             "timeoutSeconds":8,"maxHits":12,"maxPassages":4,"ignoredHeadings":"Quellen","apiKey":"test-secret-abc",
+             "action":"SAVE"}
+            """;
+        mvc.perform(post("/api/v1/wikis")
+                        .header("Authorization", auth)
+                        .contentType("application/json")
+                        .content(update))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("test-secret-abc"))));
+        mvc.perform(post("/api/v1/wikis")
+                        .header("Authorization", auth)
+                        .contentType("application/json")
+                        .content(update))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/wikis").header("Authorization", auth))
+                .andExpect(jsonPath("$.servers[0].server.endpoint").value("https://wiki.example.org/mcp"))
+                .andExpect(jsonPath("$.servers[0].keyConfigured").value(true))
+                .andExpect(content().string(not(containsString("test-secret-abc"))));
+        mvc.perform(get("/wikis").with(user("admin")).locale(Locale.ENGLISH))
+                .andExpect(content().string(containsString("wiki.example.org")))
+                .andExpect(content().string(not(containsString("test-secret-abc"))));
+    }
+}
