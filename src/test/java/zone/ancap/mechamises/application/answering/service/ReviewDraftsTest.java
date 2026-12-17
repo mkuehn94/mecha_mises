@@ -45,6 +45,21 @@ class ReviewDraftsTest {
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
+    void reconciliationOnlyReadsEvenAfterAnAbsentOrFailedLookup() {
+        drafts.save(draft(NOW).approve(OPERATOR, NOW));
+        x.lookupFailure = new ServiceUnavailableException("X", null);
+        assertThatThrownBy(() -> review.reconcile(ID)).isSameAs(x.lookupFailure);
+        x.lookupFailure = null;
+        assertThat(review.reconcile(ID)).isFalse();
+        assertStatus(new Approved(REVIEW));
+        x.existingReply = Optional.of(REPLY);
+        assertThat(review.reconcile(ID)).isTrue();
+        assertStatus(new Posted(REVIEW, REPLY));
+        assertThatThrownBy(() -> review.reconcile(ID)).isInstanceOf(java.util.ConcurrentModificationException.class);
+        assertThat(x.calls).containsExactly("look for 1001", "look for 1001", "look for 1001");
+    }
+
+    @Test
     void postsOnlyTheVersionThatTheOperatorReviewed() {
         writeDraft(NOW);
         review.edit(ID, OPERATOR, 0, "Updated.");
