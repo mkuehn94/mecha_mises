@@ -1,3 +1,4 @@
+<#import "labels.ftlh" as labels>
 <#import "/spring.ftl" as spring>
 <#import "layout.ftlh" as layout>
 <#assign de=.lang=="de">
@@ -13,7 +14,7 @@
             <label>${de?then("Verlauf","History")}
                 <select name="id">
                     <#list chats as item>
-                        <option value="${item.id()}" <#if item.id()==chat.id()>selected</#if>>${item.created()} · ${item.automatic()?then("Auto", "Review")}</option>
+                        <option value="${item.id()}" <#if item.id()==chat.id()>selected</#if>>${item.created()} · ${item.automatic()?then("Auto", de?then("Prüfung", "Review"))}</option>
                     </#list>
                 </select>
             </label>
@@ -21,10 +22,10 @@
         </form>
         <#list messages as msg>
             <article id="${msg.id()}">
-                <small>${msg.language()} · ${msg.status()}</small>
+                <small><@labels.label "chat" msg.language()/> · <@labels.label "chat" msg.status()/></small>
                 <#if msg.parent()??><a href="#${msg.parent()}">↩ ${de?then("Bezug", "Parent")}</a></#if>
                 <blockquote>${msg.question()}</blockquote>
-                <#if msg.reason()??><p role="status">${msg.reason()}</p></#if>
+                <#if msg.reason()??><p role="status"><@labels.reason msg.reason()/></p></#if>
                 <#if msg.status()=="answered">
                     <p class="reply"><strong>@mecha_mises</strong> ${msg.answer()}</p>
                 <#elseif msg.status()=="pending" || msg.status()=="review">
@@ -46,11 +47,11 @@
                 <details>
                     <summary>${de?then("Schritte, Quellen und Kosten","Steps, sources and costs")}</summary>
                     <ol>
-                        <#list msg.steps() as step><li>${step.name()} · ${step.status()} <#if step.duration()??>· ${step.duration()} ms</#if></li></#list>
+                        <#list msg.steps() as step><li><@labels.label "step" step.name()/> · <@labels.label "queue" step.status()/> <#if step.duration()??>· ${step.duration()} ms</#if></li></#list>
                     </ol>
-                    <#list msg.searches() as search><p>${search.tool()} · ${search.argument()} · ${search.status()}</p></#list>
+                    <#list msg.searches() as search><p>${search.tool()} · ${search.argument()} · <@labels.label "wiki" search.status()/></p></#list>
                     <#list msg.sources() as source><h3>${source.title()}</h3><p class="passage">${source.passage()}</p></#list>
-                    <#list msg.charges() as charge><p>${charge.task()} · ${(charge.model())!"—"} · ${charge.usd()?c} USD</p></#list>
+                    <#list msg.charges() as charge><p><@labels.label "costs" charge.task()/> · ${(charge.model())!"—"} · ${charge.usd()?c} USD</p></#list>
                 </details>
             </article>
         </#list>

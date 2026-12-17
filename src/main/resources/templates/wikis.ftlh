@@ -1,3 +1,4 @@
+<#import "labels.ftlh" as labels>
 <#import "/spring.ftl" as spring>
 <#import "layout.ftlh" as layout>
 <#assign de = .lang == "de">
@@ -46,10 +47,11 @@
     <section data-live data-refresh="${overviewPolicy.refreshSeconds()?c}">
         <h2>${de?then("Letzte Abfragen","Recent queries")}</h2>
         <a href="<@spring.url "/wikis"/>">${de?then("Alle aktualisieren","Refresh all")}</a>
+        <small class="error" hidden data-disconnected><@spring.message "queue.disconnected"/></small>
         <script src="<@spring.url "/live.js"/>" defer></script>
         <#list overview.calls() as call>
             <details>
-                <summary>${call.startedAt()?string} · ${call.language()} · ${call.tool()} · ${call.status()}<#if call.test()> · Test</#if> · ${call.argument()}</summary>
+                <summary>${call.startedAt()?string} · ${call.language()} · ${call.tool()} · <@labels.label "wiki" call.status()/><#if call.test()> · Test</#if> · ${call.argument()}</summary>
                 <p>${call.endpoint()} · ${call.durationMs()!"–"} ms
                 <#if call.maxHits()??> · Limit ${call.maxHits()}</#if>
                 <#if call.hitCount()??> · ${de?then("Treffer","Hits")} ${call.hitCount()}</#if>

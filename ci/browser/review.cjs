@@ -110,7 +110,9 @@ async function review(page, base, db, x, js, de) {
     assert.equal(x.posts.at(-1).reply.in_reply_to_tweet_id, mention);
     await page.goto(base + 'queues/' + mention);
     assert.ok((await page.locator('main').innerText()).includes(de ? 'Verarbeitungsschritte' : 'Processing steps'));
-    assert.ok(await page.locator('[data-live] .entry').count() >= 1);
+    const steps = await page.locator('[data-live] .entry').allInnerTexts();
+    assert.ok(steps.some(text => text.includes(de ? 'Wiki-Suche' : 'Wiki search')));
+    assert.ok(steps.some(text => text.includes(de ? 'Antwort veröffentlichen' : 'Publish reply')));
 }
 
 module.exports = {localX, connect, review};
