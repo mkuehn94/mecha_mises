@@ -3,7 +3,10 @@ package zone.ancap.mechamises.domain.knowledge;
 import java.util.Objects;
 
 /** A section that matches a search. The snippet is only a short extract of it. */
-public record SearchHit(String path, String pageTitle, String heading, String snippet) {
+public record SearchHit(String path, String pageTitle, String heading, String snippet, Double score) {
+    public SearchHit(String path, String pageTitle, String heading, String snippet) {
+        this(path, pageTitle, heading, snippet, null);
+    }
 
     public SearchHit {
         Objects.requireNonNull(path, "path");

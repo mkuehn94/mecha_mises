@@ -24,6 +24,21 @@ class QueuesTest {
     Jdbi db;
 
     @Test
+    void linksToSixEnlargedChartsAndRejectsOversizedPeriods() throws Exception {
+        mvc.perform(get("/?days=7").with(user("admin")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/stats/mentions?days=7")));
+        for (String name : java.util.List.of("mentions", "queues", "latency", "answers", "wiki", "costs")) {
+            mvc.perform(get("/stats/" + name).with(user("admin")))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("<svg")))
+                    .andExpect(content().string(containsString("/queues?from=")));
+        }
+        mvc.perform(get("/?start=2025-01-01&end=2025-12-31").with(user("admin")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void displaysAPollAndItsRunningStepWithoutScripts() throws Exception {
         db.useHandle(h -> {
             h.execute(

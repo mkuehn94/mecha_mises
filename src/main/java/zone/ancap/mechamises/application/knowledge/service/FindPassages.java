@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import zone.ancap.mechamises.application.knowledge.port.out.Wiki;
 import zone.ancap.mechamises.domain.knowledge.Passage;
 import zone.ancap.mechamises.domain.knowledge.SearchHit;
@@ -15,14 +16,16 @@ public class FindPassages {
     /** Some hits are ignored, so more are requested than needed. */
     private static final int HITS_PER_PASSAGE = 4;
 
-    private final Wiki wiki;
-    private final int maxPassages;
-    private final Set<String> ignoredHeadings;
+    public record Selection(Wiki wiki, int maxPassages, Set<String> ignoredHeadings) {}
+
+    private final Supplier<Selection> current;
 
     public FindPassages(Wiki wiki, int maxPassages, Set<String> ignoredHeadings) {
-        this.wiki = wiki;
-        this.maxPassages = maxPassages;
-        this.ignoredHeadings = Set.copyOf(ignoredHeadings);
+        this(() -> new Selection(wiki, maxPassages, Set.copyOf(ignoredHeadings)));
+    }
+
+    public FindPassages(Supplier<Selection> current) {
+        this.current = current;
     }
 
     /**
@@ -31,9 +34,12 @@ public class FindPassages {
      * @throws WikiUnavailableException if the wiki does not answer properly
      */
     public List<Passage> matching(String searchTerms) {
+        var selection = current.get();
+        var wiki = selection.wiki();
+        int maxPassages = selection.maxPassages();
         Map<String, WikiPage> pagesByPath = new HashMap<>();
         return wiki.search(searchTerms, maxPassages * HITS_PER_PASSAGE).stream()
-                .filter(hit -> !ignoredHeadings.contains(hit.heading()))
+                .filter(hit -> !selection.ignoredHeadings().contains(hit.heading()))
                 .limit(maxPassages)
                 .map(hit -> passageBehind(hit, pagesByPath.computeIfAbsent(hit.path(), wiki::page)))
                 .toList();
@@ -45,7 +51,7 @@ public class FindPassages {
      * @throws WikiUnavailableException if it does not
      */
     public void checkAvailable() {
-        wiki.checkAvailable();
+        current.get().wiki().checkAvailable();
     }
 
     private static Passage passageBehind(SearchHit hit, WikiPage page) {

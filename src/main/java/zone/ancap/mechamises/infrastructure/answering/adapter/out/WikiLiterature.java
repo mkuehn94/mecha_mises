@@ -2,6 +2,7 @@ package zone.ancap.mechamises.infrastructure.answering.adapter.out;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import zone.ancap.mechamises.application.answering.port.out.Literature;
 import zone.ancap.mechamises.application.answering.service.ServiceUnavailableException;
 import zone.ancap.mechamises.application.knowledge.service.FindPassages;
@@ -21,13 +22,20 @@ public class WikiLiterature implements Literature {
 
     @Override
     public void checkAvailable() {
-        wikis.forEach((language, wiki) -> {
-            try {
-                wiki.checkAvailable();
-            } catch (WikiUnavailableException e) {
-                throw unavailable(language, e);
-            }
-        });
+        var failures = wikis.entrySet().stream()
+                .map(entry -> check(entry.getKey(), entry.getValue()))
+                .flatMap(Optional::stream)
+                .toList();
+        if (!failures.isEmpty() && failures.size() == wikis.size()) throw failures.getFirst();
+    }
+
+    private static Optional<ServiceUnavailableException> check(Language language, FindPassages wiki) {
+        try {
+            wiki.checkAvailable();
+            return Optional.empty();
+        } catch (WikiUnavailableException e) {
+            return Optional.of(unavailable(language, e));
+        }
     }
 
     @Override

@@ -44,14 +44,15 @@ class WikiLiteratureTest {
     }
 
     @Test
-    void noticesThatOneOfTheWikisIsDown() {
+    void continuesPollingWhileOneWikiStillWorks() {
         FindPassages working = new FindPassages(wikiWithOnePage("a", "b", "c"), 3, Set.of());
         FindPassages broken = new FindPassages(new BrokenWiki(), 3, Set.of());
 
         assertThatCode(new WikiLiterature(Map.of(Language.GERMAN, working))::checkAvailable)
                 .doesNotThrowAnyException();
-        assertThatThrownBy(
-                        new WikiLiterature(Map.of(Language.GERMAN, working, Language.ENGLISH, broken))::checkAvailable)
+        assertThatCode(new WikiLiterature(Map.of(Language.GERMAN, working, Language.ENGLISH, broken))::checkAvailable)
+                .doesNotThrowAnyException();
+        assertThatThrownBy(new WikiLiterature(Map.of(Language.ENGLISH, broken))::checkAvailable)
                 .isInstanceOf(ServiceUnavailableException.class)
                 .hasMessage("Unavailable: wiki (ENGLISH)");
     }

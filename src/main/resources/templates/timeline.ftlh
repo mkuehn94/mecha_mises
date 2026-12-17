@@ -9,6 +9,7 @@
     <#assign row=timeline.mention()>
     <h2><@spring.message "queue.${row.queue()}"/> · #${row.id()}</h2>
     <p>${row.text()}</p>
+    <p><a href="<@spring.url "/wikis"/>?mention=${row.id()?url("UTF-8")}"><@spring.message "wikis.title"/></a></p>
     <small><@a.time row.received()/> · <@spring.message "queue.author"/> ${row.author()}
     <#if row.poll()??> · <a href="<@spring.url "/queues"/>?poll=${row.poll()?c}">Poll #${row.poll()?c}</a></#if>
     · <@spring.message "queue.failures"/> ${row.failures()}</small>

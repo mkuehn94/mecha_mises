@@ -1,31 +1,35 @@
 package zone.ancap.mechamises.infrastructure.knowledge.config;
 
-import java.net.URI;
+import org.jdbi.v3.core.Jdbi;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import zone.ancap.mechamises.application.knowledge.service.FindPassages;
-import zone.ancap.mechamises.infrastructure.knowledge.adapter.out.McpWiki;
+import zone.ancap.mechamises.domain.knowledge.WikiServer.Language;
+import zone.ancap.mechamises.infrastructure.knowledge.adapter.out.*;
 
-/** Connects the knowledge context to one wiki per language. */
 @Configuration
 @EnableConfigurationProperties(WikiProperties.class)
 public class WikiConfiguration {
-
     @Bean
-    FindPassages germanPassages(WikiProperties properties) {
-        return passagesFrom(properties.germanUrl(), properties);
+    JdbiWikiServers wikiServers(
+            Jdbi db, WikiProperties properties, @Value("${mecha-mises.x.token-encryption-key:}") String key) {
+        return new JdbiWikiServers(db, properties, key);
     }
 
     @Bean
-    FindPassages englishPassages(WikiProperties properties) {
-        return passagesFrom(properties.englishUrl(), properties);
+    WikiCallLog wikiLog(Jdbi db) {
+        return new WikiCallLog(db);
     }
 
-    private static FindPassages passagesFrom(URI url, WikiProperties properties) {
-        return new FindPassages(
-                new McpWiki(url, properties.apiKey(), properties.timeout()),
-                properties.maxPassages(),
-                properties.ignoredHeadings());
+    @Bean
+    FindPassages germanPassages(JdbiWikiServers servers, WikiCallLog log) {
+        return new FindPassages(() -> RecordedWiki.select(servers.active(Language.DE), log));
+    }
+
+    @Bean
+    FindPassages englishPassages(JdbiWikiServers servers, WikiCallLog log) {
+        return new FindPassages(() -> RecordedWiki.select(servers.active(Language.EN), log));
     }
 }

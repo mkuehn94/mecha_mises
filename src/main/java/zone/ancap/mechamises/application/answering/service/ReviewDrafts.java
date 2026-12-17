@@ -1,9 +1,11 @@
 package zone.ancap.mechamises.application.answering.service;
 
 import java.time.Clock;
+import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.UUID;
 import zone.ancap.mechamises.application.answering.port.out.Drafts;
 import zone.ancap.mechamises.application.answering.port.out.ReplyPublisher;
 import zone.ancap.mechamises.application.xaccount.service.AccountSession;
@@ -48,6 +50,20 @@ public class ReviewDrafts {
             draft.checkVersion(version);
             ReplyText replacement = ReplyText.fitting(text, settings.current().maxReplyLength());
             drafts.save(draft.edit(replacement, actor, clock.instant()));
+        }
+    }
+
+    public synchronized void requestPublication(DraftId id, Operator by, int version, UUID requestId, boolean retry) {
+        try (var session = AccountSession.use()) {
+            expireOverdue();
+            Draft draft = get(id);
+            draft.checkVersion(version);
+            boolean allowed =
+                    retry ? draft.status() instanceof Status.Approved : draft.status() instanceof Status.Pending;
+            if (!allowed || !drafts.claim(requestId, draft, by, retry)) {
+                throw new ConcurrentModificationException("Duplicate request or changed draft");
+            }
+            post(id, by, version);
         }
     }
 
