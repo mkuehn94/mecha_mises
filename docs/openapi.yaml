@@ -442,6 +442,38 @@ paths:
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '409': {$ref: '#/components/responses/Error409'}
+  /models/instructions:
+    get:
+      operationId: readModelInstructions
+      summary: Prompts und blockierte Anbieter abrufen
+      x-permission: READ
+      responses:
+        '200':
+          description: Aktuelle Einstellungen
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelInstructions'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+    post:
+      operationId: saveModelInstructions
+      summary: Prompts und blockierte Anbieter versioniert aktualisieren
+      x-permission: CONFIGURE
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ModelInstructions'}
+      responses:
+        '200':
+          description: Neue Einstellungen
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelInstructions'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '409': {$ref: '#/components/responses/Error409'}
   /models:
     get:
       operationId: models
@@ -595,6 +627,27 @@ paths:
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '404': {$ref: '#/components/responses/Error404'}
+  /chat/{id}/{message}/review:
+    post:
+      operationId: reviewTestMessage
+      summary: Grenzfall im Testchat über das konfigurierte Modell prüfen
+      x-permission: REVIEW
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+      - name: message
+        in: path
+        required: true
+        schema: {type: string}
+      responses:
+        '204': {description: 'Erfolgreich, leerer Antwortkörper.'}
+        '400': {$ref: '#/components/responses/Error400'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
+        '404': {$ref: '#/components/responses/Error404'}
+        '409': {$ref: '#/components/responses/Error409'}
   /chat/{id}/{message}/decide:
     post:
       operationId: decide
@@ -961,6 +1014,17 @@ components:
           anyOf:
           - {type: string}
           - {type: 'null'}
+    ModelInstructions:
+      type: object
+      required: [version, classification, searchTerms, blockedProviders]
+      properties:
+        version: {type: integer, format: int64, minimum: 0}
+        classification: {type: string, minLength: 1, maxLength: 32000}
+        searchTerms: {type: string, minLength: 1, maxLength: 32000}
+        blockedProviders:
+          type: array
+          maxItems: 100
+          items: {type: string, minLength: 1, maxLength: 128}
     Step:
       type: object
       properties:

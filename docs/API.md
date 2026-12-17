@@ -48,8 +48,8 @@ GET benötigt `READ`, außer bei der Schlüsselverwaltung. Änderungen mit `vers
 | Nachprüfung auf X | `/drafts/checks` | POST `/drafts/{id}/check` | REVIEW |
 | Zeitplan der Nachprüfung | `/settings/reconciliation` | POST `/settings/reconciliation` | CONFIGURE |
 | Antwortregeln und Kosten | `/settings`, `/settings/spending`, `/persona` | POST auf denselben Pfaden | CONFIGURE |
-| Modelle und Wikis | `/models`, `/wikis` | POST auf denselben Pfaden | CONFIGURE |
-| Testchat | `/chat`, `/chat/{id}` | POST `/chat`, `/chat/{id}/ask`, `/chat/{id}/{message}/decide` | REVIEW |
+| Modelle und Wikis | `/models`, `/models/instructions`, `/wikis` | POST auf denselben Pfaden | CONFIGURE |
+| Testchat | `/chat`, `/chat/{id}` | POST `/chat`, `/chat/{id}/ask`, `/chat/{id}/{message}/review`, `/chat/{id}/{message}/decide` | REVIEW |
 | Grenzfälle | `/cases` | POST `/cases` | REVIEW |
 | Prüfregeln | `/cases` | POST `/cases/policy` | CONFIGURE |
 | X-Verbindung | `/x/status` | POST `/x/connect`, `/x/callback`, `/x/disconnect` | OPERATE |
