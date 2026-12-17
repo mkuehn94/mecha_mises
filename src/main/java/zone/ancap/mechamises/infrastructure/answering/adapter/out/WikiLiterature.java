@@ -1,8 +1,8 @@
 package zone.ancap.mechamises.infrastructure.answering.adapter.out;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import zone.ancap.mechamises.application.answering.port.out.Literature;
 import zone.ancap.mechamises.application.answering.service.ServiceUnavailableException;
 import zone.ancap.mechamises.application.knowledge.service.FindPassages;
@@ -21,21 +21,18 @@ public class WikiLiterature implements Literature {
     }
 
     @Override
-    public void checkAvailable() {
-        var failures = wikis.entrySet().stream()
-                .map(entry -> check(entry.getKey(), entry.getValue()))
-                .flatMap(Optional::stream)
-                .toList();
-        if (!failures.isEmpty() && failures.size() == wikis.size()) throw failures.getFirst();
-    }
-
-    private static Optional<ServiceUnavailableException> check(Language language, FindPassages wiki) {
-        try {
-            wiki.checkAvailable();
-            return Optional.empty();
-        } catch (WikiUnavailableException e) {
-            return Optional.of(unavailable(language, e));
+    public EnumSet<Language> checkAvailable() {
+        var available = EnumSet.noneOf(Language.class);
+        for (var entry : wikis.entrySet()) {
+            try {
+                entry.getValue().checkAvailable();
+                available.add(entry.getKey());
+            } catch (WikiUnavailableException unavailable) {
+                if (wikis.size() == 1) throw new Outage(entry.getKey(), unavailable);
+            }
         }
+        if (available.isEmpty()) throw new ServiceUnavailableException("all wikis", null);
+        return available;
     }
 
     @Override
@@ -45,12 +42,8 @@ public class WikiLiterature implements Literature {
                     .map(WikiLiterature::toSource)
                     .toList();
         } catch (WikiUnavailableException e) {
-            throw unavailable(language, e);
+            throw new Outage(language, e);
         }
-    }
-
-    private static ServiceUnavailableException unavailable(Language language, WikiUnavailableException cause) {
-        return new ServiceUnavailableException("wiki (" + language + ")", cause);
     }
 
     private static Source toSource(Passage passage) {

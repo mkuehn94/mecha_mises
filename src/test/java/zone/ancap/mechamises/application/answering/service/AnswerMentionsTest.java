@@ -56,6 +56,52 @@ class AnswerMentionsTest {
     }
 
     @Test
+    void skipsPaidCallsForUnavailableLanguageAndRecoversNextRound() {
+        inbox.mentions.addAll(List.of(question("1"), german()));
+        services.available.remove(Language.ENGLISH);
+        services.textsToWrite.add("Ja");
+        answerMentions.run();
+        assertThat(services.deferred).containsExactly("WIKI_UNAVAILABLE_ENGLISH");
+        assertThat(mentionsWithDraft()).containsExactly("3");
+        assertThat(services.paidCalls).containsExactly("find search terms", "write");
+        services.available.add(Language.ENGLISH);
+        services.textsToWrite.add("Yes");
+        answerMentions.run();
+        assertThat(mentionsWithDraft()).containsExactly("3", "1");
+    }
+
+    @Test
+    void isolatesAnOutageThatStartedAfterTheProbe() {
+        inbox.mentions.addAll(List.of(question("1"), question("2"), german()));
+        services.failsDuringSearch = Language.ENGLISH;
+        services.textsToWrite.add("Ja");
+        answerMentions.run();
+        assertThat(services.deferred).hasSize(2);
+        assertThat(services.paidCalls).containsExactly("find search terms", "find search terms", "write");
+        assertThat(services.failedTries).isEmpty();
+        assertThat(mentionsWithDraft()).containsExactly("3");
+    }
+
+    @Test
+    void stopsReadingWhenTheRemainingWikiFails() {
+        services.available.remove(Language.GERMAN);
+        services.failsDuringSearch = Language.ENGLISH;
+        inbox.mentions.add(question("1"));
+        answerMentions.run();
+        assertThat(x.requests).isEmpty();
+    }
+
+    private Mention german() {
+        return new Mention(
+                new PostId("3"),
+                new AuthorId("42"),
+                new PostText("@mecha_mises sind Steuern Diebstahl?"),
+                Language.GERMAN,
+                Optional.empty(),
+                true);
+    }
+
+    @Test
     void answersNewMentions() {
         x.posts.addAll(List.of(question("1"), question("2")));
         services.textsToWrite.addAll(List.of("One.", "Two."));
