@@ -16,6 +16,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import zone.ancap.mechamises.application.admin.port.out.Accounts;
 import zone.ancap.mechamises.application.admin.service.LoginThrottle;
 import zone.ancap.mechamises.infrastructure.admin.adapter.in.LoginThrottleFilter;
+import org.springframework.security.web.savedrequest.DefaultSavedRequest;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 
 /** Everything needs a login, except the login page itself and the health check. */
 @Configuration
@@ -43,9 +45,16 @@ public class SecurityConfiguration {
 
     /** Forgives earlier wrong passwords, then shows the page the operator wanted to see. */
     private static AuthenticationSuccessHandler clearing(LoginThrottle throttle) {
+        var cache = new HttpSessionRequestCache();
         var showPage = new SavedRequestAwareAuthenticationSuccessHandler();
+        showPage.setRequestCache(cache);
         return (request, response, login) -> {
             throttle.succeeded(LoginThrottleFilter.clientOf(request));
+            // A new GET on the error page has no original error attributes and would show status 999.
+            if (cache.getRequest(request, response) instanceof DefaultSavedRequest saved
+                    && saved.getRequestURI().equals(request.getContextPath() + "/error")) {
+                cache.removeRequest(request, response);
+            }
             showPage.onAuthenticationSuccess(request, response, login);
         };
     }

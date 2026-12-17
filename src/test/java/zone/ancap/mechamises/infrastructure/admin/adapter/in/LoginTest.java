@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 
@@ -45,6 +46,26 @@ class LoginTest {
         mvc.perform(formLogin().user("tester").password("correct-horse-battery"))
                 .andExpect(authenticated().withUsername("tester"))
                 .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void skipsErrorPagesButKeepsTheRequestedPageAfterSignIn() throws Exception {
+        signInAfter("/error", "/mecha_mises/");
+        signInAfter("/drafts", "http://localhost/mecha_mises/drafts?continue");
+    }
+
+    private void signInAfter(String path, String target) throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mvc.perform(get("/mecha_mises" + path).contextPath("/mecha_mises").session(session))
+                .andExpect(status().is3xxRedirection());
+        mvc.perform(post("/mecha_mises/login")
+                        .contextPath("/mecha_mises")
+                        .session(session)
+                        .param("username", "tester")
+                        .param("password", "correct-horse-battery")
+                        .with(csrf()))
+                .andExpect(authenticated())
+                .andExpect(redirectedUrl(target));
     }
 
     @Test
