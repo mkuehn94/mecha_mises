@@ -68,6 +68,19 @@ public class HandleMention implements BiConsumer<Mention, EnumSet<Language>> {
         this.clock = clock;
     }
 
+    /** Re-check an existing mention without enqueueing, persisting or publishing the proposed answer. */
+    public Draft propose(Mention mention) {
+        return switch (answers.prepare(mention, settings.current(), steps)) {
+            case Composition.Written(var text, var sources) ->
+                Draft.write(new DraftId(UUID.randomUUID()), mention.id(), text, sources, clock.instant());
+            case Composition.Failed(var rejection) ->
+                throw new java.util.ConcurrentModificationException(
+                        rejection.reason() == IgnoreReason.LIMIT_REACHED
+                                ? rejection.detail()
+                                : rejection.reason().name());
+        };
+    }
+
     public void handle(Mention mention) {
         accept(mention, EnumSet.allOf(Language.class));
     }
