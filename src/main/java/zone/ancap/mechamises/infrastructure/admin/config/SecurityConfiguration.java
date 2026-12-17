@@ -2,13 +2,19 @@ package zone.ancap.mechamises.infrastructure.admin.config;
 
 import java.time.Clock;
 import org.jdbi.v3.core.Jdbi;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
@@ -73,18 +79,49 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, LoginThrottle throttle) throws Exception {
-        return http.authorizeHttpRequests(
+    SecondFactor secondFactor(@Value("${ADMIN_TOTP_SECRET:}") String seed, Jdbi db) {
+        return new SecondFactor(seed, db, Clock.systemUTC());
+    }
+
+    @Bean
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            LoginThrottle throttle,
+            SecondFactor factor,
+            UserDetailsService users,
+            PasswordEncoder encoder)
+            throws Exception {
+        var passwords = new DaoAuthenticationProvider(users) {
+            @Override
+            protected void additionalAuthenticationChecks(UserDetails user, UsernamePasswordAuthenticationToken auth)
+                    throws AuthenticationException {
+                var input = (LoginCode) auth.getDetails();
+                auth.setDetails(null);
+                super.additionalAuthenticationChecks(user, auth);
+                factor.verify(user.getUsername(), input.value());
+            }
+        };
+        passwords.setPasswordEncoder(encoder);
+        return http.authenticationManager(new ProviderManager(passwords))
+                .authorizeHttpRequests(
                         requests -> requests.requestMatchers("/login", "/mises.webp", "/style.css", "/actuator/health")
                                 .permitAll()
                                 .anyRequest()
                                 .authenticated())
                 .formLogin(form -> form.loginPage("/login")
+                        .authenticationDetailsSource(request -> new LoginCode(request.getParameter("code")))
                         .successHandler(clearing(throttle))
                         .permitAll())
                 .addFilterBefore(new LoginThrottleFilter(throttle), UsernamePasswordAuthenticationFilter.class)
                 .logout(logout -> logout.permitAll())
                 .build();
+    }
+
+    private record LoginCode(String value) {
+        @Override
+        public String toString() {
+            return "[redacted]";
+        }
     }
 
     @Bean

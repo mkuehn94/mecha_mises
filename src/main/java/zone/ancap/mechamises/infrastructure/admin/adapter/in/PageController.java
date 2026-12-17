@@ -27,11 +27,13 @@ import zone.ancap.mechamises.application.answering.port.in.LimitReport;
 import zone.ancap.mechamises.application.audit.port.out.Expenses;
 import zone.ancap.mechamises.application.xaccount.port.out.Connections;
 import zone.ancap.mechamises.infrastructure.xaccount.config.XProperties;
+import zone.ancap.mechamises.infrastructure.admin.config.SecondFactor;
 
 /** Serves the login page and the overview. */
 @Controller
 class PageController {
     private final OverviewSettings preferences;
+    private final SecondFactor factor;
 
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("HH:mm 'UTC'").withZone(ZoneOffset.UTC);
@@ -49,6 +51,7 @@ class PageController {
     private final Statistics statistics;
 
     PageController(
+            SecondFactor factor,
             OverviewSettings preferences,
             zone.ancap.mechamises.application.answering.port.in.Operations operations,
             Connections connections,
@@ -59,6 +62,7 @@ class PageController {
             Alerts alerts,
             Statistics statistics) {
         this.preferences = preferences;
+        this.factor = factor;
         this.alerts = alerts;
         this.operations = operations;
         this.connections = connections;
@@ -70,7 +74,8 @@ class PageController {
     }
 
     @GetMapping("/login")
-    String login(@RequestParam Map<String, String> parameters, Model model) {
+    String login(@RequestParam Map<String,String> parameters,Model model) {
+        model.addAttribute("secondFactor",factor.required());
         model.addAttribute("failed", parameters.containsKey("error"));
         model.addAttribute("tooSoon", parameters.containsKey("wait"));
         model.addAttribute("loggedOut", parameters.containsKey("logout"));

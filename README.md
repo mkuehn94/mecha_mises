@@ -72,11 +72,21 @@ behavior, budgets, models and wiki connections are available in the UI and API.
 | `ADMIN_USERNAME`           | `admin`        | Name of the first account                           |
 | `ADMIN_PASSWORD`           |                | Its password, at least 12 characters. Used only while there is no account yet |
 | `WIKI_API_KEY`             |                | Key for the wikis                                   |
+| `ADMIN_TOTP_SECRET` | | Optional second factor for the single operator. Supply a private 32-character Base32 seed. |
 | `INFERENCE_API_KEY`        |                | Key for the model service                           |
 | `MECHA_MISES_PUBLIC_URL`   | `https://ancap.zone/mecha_mises` | Public address. X sends the operator back to `/x/callback` below it |
 | `X_CLIENT_ID`, `X_CLIENT_SECRET` |          | The app's credentials from the developer console of X |
 | `POLLING_ENABLED`          | `true`         | Whether the bot looks for new mentions              |
 | `TOKEN_ENCRYPTION_KEY`     |                | Encrypts X's tokens in the database, at least 32 random characters |
+
+### Second factor
+
+For the single browser operator, provision a unique 20-byte random seed in a protected
+environment variable as 32 uppercase Base32 characters. Import it into an authenticator
+using [TOTP](https://www.rfc-editor.org/rfc/rfc6238.html), SHA-1, six digits and a 30-second
+period. Keep a separate offline recovery copy. Restart the service and test the login.
+To recover, replace the seed on the host and restart. Without this setting, the browser
+uses password login. REST access remains separately protected by scoped bearer keys.
 
 ## Releasing
 
