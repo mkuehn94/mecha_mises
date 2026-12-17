@@ -45,6 +45,32 @@ class ReviewDraftsTest {
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
+    void postsOnlyTheVersionThatTheOperatorReviewed() {
+        writeDraft(NOW);
+        review.edit(ID, OPERATOR, 0, "Updated.");
+        assertThatThrownBy(() -> review.post(ID, OPERATOR, 0))
+                .isInstanceOf(java.util.ConcurrentModificationException.class);
+        assertThatThrownBy(() -> review.deny(ID, OPERATOR, 0))
+                .isInstanceOf(java.util.ConcurrentModificationException.class);
+        assertThatThrownBy(() -> review.edit(ID, OPERATOR, 0, "Old form"))
+                .isInstanceOf(java.util.ConcurrentModificationException.class);
+        assertThat(x.calls).isEmpty();
+        review.post(ID, OPERATOR, 1);
+        assertThat(x.calls).containsExactly("publish 1001: Updated.");
+    }
+
+    @Test
+    void rejectsInvalidEditsWithoutChangingTheDraft() {
+        writeDraft(NOW);
+        assertThatThrownBy(() -> review.edit(ID, OPERATOR, 0, "x".repeat(41)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> review.edit(ID, OPERATOR, 0, "https://example.org"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(drafts.find(ID)).contains(draft(NOW));
+        assertThat(x.calls).isEmpty();
+    }
+
+    @Test
     void neverContactsXForAnUnknownDraft() {
         assertThatThrownBy(() -> review.post(ID, OPERATOR))
                 .isInstanceOf(NoSuchElementException.class)
