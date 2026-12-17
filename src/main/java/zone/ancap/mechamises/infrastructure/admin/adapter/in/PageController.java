@@ -26,8 +26,8 @@ import zone.ancap.mechamises.application.answering.port.in.Gauge;
 import zone.ancap.mechamises.application.answering.port.in.LimitReport;
 import zone.ancap.mechamises.application.audit.port.out.Expenses;
 import zone.ancap.mechamises.application.xaccount.port.out.Connections;
-import zone.ancap.mechamises.infrastructure.xaccount.config.XProperties;
 import zone.ancap.mechamises.infrastructure.admin.config.SecondFactor;
+import zone.ancap.mechamises.infrastructure.xaccount.config.XProperties;
 
 /** Serves the login page and the overview. */
 @Controller
@@ -74,8 +74,8 @@ class PageController {
     }
 
     @GetMapping("/login")
-    String login(@RequestParam Map<String,String> parameters,Model model) {
-        model.addAttribute("secondFactor",factor.required());
+    String login(@RequestParam Map<String, String> parameters, Model model) {
+        model.addAttribute("secondFactor", factor.required());
         model.addAttribute("failed", parameters.containsKey("error"));
         model.addAttribute("tooSoon", parameters.containsKey("wait"));
         model.addAttribute("loggedOut", parameters.containsKey("logout"));

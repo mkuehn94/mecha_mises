@@ -37,6 +37,7 @@ GET benötigt `READ`, außer bei der Schlüsselverwaltung. Änderungen mit `vers
 
 | UI-Funktion | Lesen mit GET | Änderungen | Schreibrecht |
 |---|---|---|---|
+| Adminprotokoll | `/audit?page=1` | – | – |
 | Übersicht, Diagramme | `/overview`, `/stats` | – | – |
 | Aktualisierung, Queue-Seitengröße und Protokollaufbewahrung | `/settings/overview` | PUT `/settings/overview` | CONFIGURE |
 | Queues und Verarbeitung | `/queues`, `/queues/{id}` | – | – |

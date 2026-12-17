@@ -27,12 +27,14 @@
         <@link "cases.title" "/cases" "M12 3 2 21h20zM12 10v4m0 3v.2"/>
         <@link "finished.title" "/drafts/finished" "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6"/>
         <@link "ignored.title" "/ignored" "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/>
+        <@link "failed.title" "/failed" "M6 3h12l4 5v8l-4 5H6l-4-5V8zM9 9l6 6m0-6-6 6" "nav.failed"/>
     </div>
     <div>
         <h2><@spring.message "nav.manage"/></h2>
         <@link "operations.title" "/operations" "M12 2v10M6 5a9 9 0 1 0 12 0"/>
         <@link "spending.title" "/settings/spending" "M3 5h16v15H3zM15 10h6v5h-6zM3 5l13-3v3" "nav.budget"/>
         <@link "keys.title" "/keys" "M13 11a5.5 5.5 0 1 1 3 3L9 21H3v-5l3-3h3z M17 7h.1" "nav.keys"/>
+        <@link "audit.title" "/audit" "M5 3h14v18H5z M9 8h6M9 12h6M9 16h3"/>
         <@link "settings.title" "/settings" "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z"/>
     </div>
 </nav>

@@ -6,6 +6,36 @@ servers:
 security:
 - bearer: []
 paths:
+  /audit:
+    get:
+      operationId: auditHistory
+      summary: Schreibzugriffe aus UI und REST, 50 pro Seite
+      x-permission: READ
+      parameters:
+      - name: page
+        in: query
+        schema: {type: integer, default: 1}
+      responses:
+        '200':
+          description: Die neuesten Aufrufe zuerst
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: integer, format: int64}
+                    started: {type: integer, format: int64}
+                    actor: {type: string}
+                    method: {type: string}
+                    route: {type: string}
+                    status:
+                      anyOf:
+                      - {type: integer}
+                      - {type: 'null'}
+        '401': {$ref: '#/components/responses/Error401'}
+        '403': {$ref: '#/components/responses/Error403'}
   /overview:
     get:
       operationId: overview
