@@ -1,0 +1,63 @@
+<#import "/spring.ftl" as spring>
+<#import "layout.ftlh" as layout>
+<#assign de = .lang == "de">
+<@layout.page titleKey="wikis.title">
+    <#if RequestParameters.saved??><p role="status"><@spring.message "settings.saved"/></p></#if>
+    <#if failed??><p role="alert" class="error">${de?then("Vorgang fehlgeschlagen. Einstellungen, Schlüssel und Erreichbarkeit prüfen.", "Operation failed. Check settings, key and connectivity.")}</p></#if>
+    <#if probe??><section><h2>${de?then("Testergebnis","Test result")}</h2><p class="passage">${probe}</p></section></#if>
+    <p>MCP · Streamable HTTP · Bearer · wiki_search (BM25) · wiki_get</p>
+    <#list overview.servers() as summary>
+        <#assign s=summary.server()>
+        <section>
+        <h2>${s.language()?string} · ${s.endpoint()?string}</h2>
+        <p>${de?then("Aktiv","Enabled")}: ${s.enabled()?then("✓","–")} · API-Key: ${summary.keyConfigured()?then("✓","–")}</p>
+        <details>
+        <summary>${de?then("Konfigurieren und testen","Configure and test")}</summary>
+        <form method="post" action="<@spring.url "/wikis"/>">
+            <@layout.csrf/>
+            <input type="hidden" name="version" value="${summary.version()?c}">
+            <input type="hidden" name="language" value="${s.language()?string}">
+            <label>${de?then("Aktiv","Enabled")}
+              <select name="enabled">
+                <option value="true"<#if s.enabled()> selected</#if>>${de?then("Ja","Yes")}</option>
+                <option value="false"<#if !s.enabled()> selected</#if>>${de?then("Nein","No")}</option>
+              </select>
+            </label>
+            <label>HTTPS URL<input type="url" required name="endpoint" value="${s.endpoint()?string}"></label>
+            <label>${de?then("Neuer Schlüssel bei URL-Wechsel erforderlich","Changing the URL requires a new key")}
+                <input type="password" name="apiKey" autocomplete="new-password"></label>
+            <label>Timeout (s)<input type="number" name="timeoutSeconds" min="1" max="120" required value="${s.timeoutSeconds()?c}"></label>
+            <label>${de?then("Max. Treffer","Max hits")}<input type="number" name="maxHits" min="1" max="100" required value="${s.maxHits()?c}"></label>
+            <label>${de?then("Max. Passagen","Max passages")}<input type="number" name="maxPassages" min="1" max="100" required value="${s.maxPassages()?c}"></label>
+            <label>${de?then("Ignorierte Überschriften, eine pro Zeile","Ignored headings, one per line")}
+                <textarea rows="4" name="ignoredHeadings">${s.ignoredHeadings()?sort?join("\n")}</textarea></label>
+            <button type="submit" class="primary" name="action" value="SAVE"><@spring.message "settings.save"/></button>
+            <label>${de?then("Suchtext oder Seitenpfad","Query or page path")}<input name="argument"></label>
+            <div class="actions">
+                <button name="action" value="PING">Ping</button>
+                <button name="action" value="TOOLS">Tools</button>
+                <button name="action" value="SEARCH">wiki_search</button>
+                <button name="action" value="PAGE">wiki_get</button>
+            </div>
+        </form>
+        </details>
+        </section>
+    </#list>
+    <section data-live>
+        <h2>${de?then("Letzte Abfragen","Recent queries")}</h2>
+        <a href="<@spring.url "/wikis"/>">${de?then("Alle aktualisieren","Refresh all")}</a>
+        <script src="<@spring.url "/live.js"/>" defer></script>
+        <#list overview.calls() as call>
+            <details>
+                <summary>${call.startedAt()?string} · ${call.language()} · ${call.tool()} · ${call.status()}<#if call.test()> · Test</#if> · ${call.argument()}</summary>
+                <p>${call.endpoint()} · ${call.durationMs()!"–"} ms
+                <#if call.maxHits()??> · Limit ${call.maxHits()}</#if>
+                <#if call.hitCount()??> · ${de?then("Treffer","Hits")} ${call.hitCount()}</#if>
+                <#if call.mentionId()?? && !call.test()>
+                    · <a href="<@spring.url "/queues/"/>${call.mentionId()?url("UTF-8")}">#${call.mentionId()}</a>
+                </#if></p>
+                <p class="passage">${call.result()!}</p>
+            </details>
+        <#else><p>${de?then("Noch keine Abfragen","No queries yet")}</p></#list>
+    </section>
+</@layout.page>
