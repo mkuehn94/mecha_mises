@@ -147,3 +147,22 @@ thead th { font-weight: 600; color: var(--quiet) }
 .entry { display: grid; gap: .35rem; padding: 1rem 0; border-top: 1px solid var(--line); text-decoration: none }
 .entry span { color: var(--ink) }
 a.entry:hover { background: var(--surface) }
+:root {
+    --series0: var(--accent);
+    --series1: light-dark(#ae4614, #ffae72);
+    --series2: light-dark(#08725c, #6ae4b6);
+    --series3: light-dark(#8a379c, #eab5ff);
+}
+.graphs { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap: .75rem; margin-bottom: 1.25rem }
+.visual, dialog { color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: .95rem; padding: 1.1rem; text-decoration: none }
+.visual:hover { border-color: var(--accent) }
+.visual h2 { font-size: 1rem }
+.plot { display: block; width: 100%; margin-bottom: .6rem }
+.plot a:hover rect, .plot a:focus-visible rect { fill: var(--accent); opacity: .15 }
+.legend { display: flex; flex-wrap: wrap; gap: .4rem .8rem }
+.legend small::before { content: ""; display: inline-block; width: .55rem; height: .55rem; border-radius: 50%; margin-right: .25rem; background: var(--key) }
+.chart-table { overflow-x: auto; margin-top: 1rem }
+dialog { width: min(96vw, 55rem); padding: .8rem; max-height: 92vh }
+dialog::backdrop { background: #070e22aa }
+dialog > form { text-align: right; margin-bottom: .5rem }
+dialog section { margin: 0; border: 0; padding: .5rem }

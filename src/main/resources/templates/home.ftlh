@@ -1,3 +1,4 @@
+<#import "charts.ftlh" as c>
 <#import "/spring.ftl" as spring>
 <#import "layout.ftlh" as layout>
 
@@ -16,6 +17,7 @@
             <#list working as row><@a.entry row/></#list>
         </section>
     </div>
+    <@c.charts/>
     <div class="dashboard">
     <section>
         <h2><@spring.message "x.title"/></h2>
