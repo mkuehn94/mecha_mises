@@ -27,7 +27,6 @@ import zone.ancap.mechamises.application.knowledge.service.FindPassages;
 import zone.ancap.mechamises.application.xaccount.port.out.Connections;
 import zone.ancap.mechamises.application.xaccount.service.CurrentAccess;
 import zone.ancap.mechamises.domain.answering.Language;
-import zone.ancap.mechamises.domain.policy.Limits;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiAnsweringSettings;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiDrafts;
 import zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiIgnoredMentions;
@@ -90,9 +89,10 @@ public class AnsweringConfiguration {
     }
 
     @Bean
-    LimitCheck limitCheck(LimitProperties properties, Jdbi jdbi, Expenses expenses) {
-        Limits limits = properties.toLimits();
-        return new LimitCheck(() -> limits, jdbi, expenses, CLOCK);
+    LimitCheck limitCheck(
+            zone.ancap.mechamises.application.policy.port.in.Spending spending, Jdbi jdbi, Expenses expenses) {
+
+        return new LimitCheck(() -> spending.current().limits(), jdbi, expenses, CLOCK);
     }
 
     @Bean
@@ -104,7 +104,7 @@ public class AnsweringConfiguration {
     MentionSource mentionSource(
             Operations ops,
             XAccess x,
-            XPrices prices,
+            zone.ancap.mechamises.infrastructure.answering.adapter.out.Reservations prices,
             Connections connections,
             Expenses expenses,
             Jdbi db,
@@ -116,7 +116,12 @@ public class AnsweringConfiguration {
 
     @Bean
     ReplyPublisher replyPublisher(
-            Operations ops, XAccess x, XPrices prices, Expenses expenses, Jdbi db, LimitCheck limits) {
+            Operations ops,
+            XAccess x,
+            zone.ancap.mechamises.infrastructure.answering.adapter.out.Reservations prices,
+            Expenses expenses,
+            Jdbi db,
+            LimitCheck limits) {
         return new zone.ancap.mechamises.infrastructure.answering.adapter.out.LiveDelivery(
                 new XReplies(x, prices, expenses, CLOCK, db, limits, ops), ops, db, CLOCK);
     }
