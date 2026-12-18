@@ -71,7 +71,8 @@ public class FindPassages {
         var selection = current.get();
         try {
             return operation.apply(selection);
-        } catch (WikiUnavailableException.Temporary failure) {
+        } catch (WikiUnavailableException failure) {
+            if (!failure.temporary()) throw failure;
             // Restart the whole lookup. A page path is meaningful only in the wiki that returned it.
             var backup = selection.backup().get().orElseThrow(() -> failure);
             return operation.apply(backup);

@@ -122,13 +122,19 @@ class RestWikiTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {302, 400, 401, 403, 404, 429, 500, 503})
+    @ValueSource(ints = {302, 400, 401, 403, 404, 408, 429, 500, 503})
     void distinguishesOutagesFromPermanentErrors(int code) {
         status = code;
         replies.add("{\"message\":\"test-secret\"}");
-        var failure = catchThrowable(() -> wiki.search("abc", 10));
+        var journal = new WikiCallLog(TestDatabase.create());
+        var settings = new WikiServer(
+                Language.EN, Protocol.REST, true, URI.create("https://wiki.example/api/v1/"), 3, 10, 1, Set.of());
+        var recorded = new RecordedWiki(wiki, settings, journal);
+        var failure = catchThrowable(() -> recorded.search("abc", 10));
+        assertThat(journal.recent(null).getFirst().result()).isEqualTo("HTTP " + code);
         assertThat(failure).isInstanceOf(WikiUnavailableException.class).hasMessageNotContaining("test-secret");
-        assertThat(failure instanceof WikiUnavailableException.Temporary).isEqualTo(code == 429 || code >= 500);
+        assertThat(((WikiUnavailableException) failure).temporary())
+                .isEqualTo(code == 408 || code == 429 || code >= 500);
         assertThat(requests).hasSize(1);
     }
 

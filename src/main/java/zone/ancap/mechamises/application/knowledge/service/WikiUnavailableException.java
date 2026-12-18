@@ -10,6 +10,10 @@ public class WikiUnavailableException extends RuntimeException {
         }
     }
 
+    public boolean temporary() {
+        return this instanceof Temporary;
+    }
+
     public WikiUnavailableException(String message) {
         super(message);
     }

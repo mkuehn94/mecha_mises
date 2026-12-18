@@ -109,9 +109,7 @@ final class RestWiki implements Wiki {
         try {
             var response = CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             int code = response.statusCode();
-            if (code >= 500 || code == 408 || code == 429)
-                throw new WikiUnavailableException.Temporary("Wiki HTTP " + code);
-            if (code != 200) throw new WikiUnavailableException("Wiki HTTP " + code);
+            if (code != 200) throw new WikiHttpError(code);
             return JSON.readTree(response.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

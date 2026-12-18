@@ -75,6 +75,9 @@ public record RecordedWiki(Wiki remote, WikiServer server, WikiCallLog journal) 
             Integer count = answer instanceof List<?> list ? list.size() : null;
             journal.finish(id, "OK", count, summary(answer));
             return answer;
+        } catch (WikiHttpError failure) {
+            journal.finish(id, "ERROR", null, failure.getMessage());
+            throw failure;
         } catch (RuntimeException unavailable) {
             String status = unavailable instanceof IndexBuilding ? "INDEXING" : "ERROR";
             journal.finish(id, status, null, null);
