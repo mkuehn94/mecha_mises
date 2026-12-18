@@ -25,11 +25,11 @@ public class WikiConfiguration {
 
     @Bean
     FindPassages germanPassages(JdbiWikiServers servers, WikiCallLog log) {
-        return new FindPassages(() -> RecordedWiki.select(servers.active(Language.DE), log));
+        return new FindPassages(() -> RecordedWiki.select(servers, Language.DE, log));
     }
 
     @Bean
     FindPassages englishPassages(JdbiWikiServers servers, WikiCallLog log) {
-        return new FindPassages(() -> RecordedWiki.select(servers.active(Language.EN), log));
+        return new FindPassages(() -> RecordedWiki.select(servers, Language.EN, log));
     }
 }

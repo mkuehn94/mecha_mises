@@ -46,12 +46,6 @@ public class McpWiki implements Wiki {
         }
     }
 
-    static final class IndexBuilding extends WikiUnavailableException {
-        IndexBuilding() {
-            super("The wiki is still building its search index");
-        }
-    }
-
     List<String> tools() {
         try (McpSyncClient client = connect()) {
             return client.listTools().tools().stream().map(tool -> tool.name()).toList();

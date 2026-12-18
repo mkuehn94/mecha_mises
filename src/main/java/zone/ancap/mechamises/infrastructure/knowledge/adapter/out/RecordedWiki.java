@@ -2,23 +2,45 @@ package zone.ancap.mechamises.infrastructure.knowledge.adapter.out;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
 import zone.ancap.mechamises.application.knowledge.port.out.Wiki;
 import zone.ancap.mechamises.application.knowledge.service.FindPassages;
 import zone.ancap.mechamises.application.knowledge.service.WikiUnavailableException;
 import zone.ancap.mechamises.domain.knowledge.*;
+import zone.ancap.mechamises.domain.knowledge.WikiServer.Protocol;
 
-public record RecordedWiki(McpWiki remote, WikiServer server, WikiCallLog journal) implements Wiki {
-    public static FindPassages.Selection select(JdbiWikiServers.Connection connection, WikiCallLog journal) {
+public record RecordedWiki(Wiki remote, WikiServer server, WikiCallLog journal) implements Wiki {
+    public static FindPassages.Selection select(
+            JdbiWikiServers servers, WikiServer.Language language, WikiCallLog journal) {
+        var connection = servers.active(language);
         var server = connection.server();
         if (!server.enabled()) throw new WikiUnavailableException("Wiki disabled");
-        return new FindPassages.Selection(connect(connection, journal), server.maxPassages(), server.ignoredHeadings());
+        return new FindPassages.Selection(
+                connect(connection, journal),
+                server.maxPassages(),
+                server.ignoredHeadings(),
+                () -> backup(servers, server, journal));
+    }
+
+    private static Optional<FindPassages.Selection> backup(
+            JdbiWikiServers servers, WikiServer primary, WikiCallLog journal) {
+        if (primary.protocol() != Protocol.REST) return Optional.empty();
+        var connection = servers.connection(primary.language(), Protocol.MCP);
+        var server = connection.server();
+        if (!server.enabled() || connection.key().isBlank()) return Optional.empty();
+        return Optional.of(new FindPassages.Selection(
+                connect(connection, journal), server.maxPassages(), server.ignoredHeadings()));
     }
 
     public static RecordedWiki connect(JdbiWikiServers.Connection connection, WikiCallLog journal) {
         var server = connection.server();
         if (connection.key().isBlank()) throw new WikiUnavailableException("No key configured");
-        var wiki = new McpWiki(server.endpoint(), connection.key(), Duration.ofSeconds(server.timeoutSeconds()));
+        var timeout = Duration.ofSeconds(server.timeoutSeconds());
+        Wiki wiki = switch (server.protocol()) {
+            case MCP -> new McpWiki(server.endpoint(), connection.key(), timeout);
+            case REST -> new RestWiki(server.endpoint(), connection.key(), timeout);
+        };
         return new RecordedWiki(wiki, server, journal);
     }
 
@@ -31,7 +53,8 @@ public record RecordedWiki(McpWiki remote, WikiServer server, WikiCallLog journa
     }
 
     public List<String> tools() {
-        return perform("tools/list", "", null, remote::tools);
+        if (!(remote instanceof McpWiki mcp)) throw new IllegalArgumentException("Only MCP supports tool discovery");
+        return perform("tools/list", "", null, mcp::tools);
     }
 
     @Override
@@ -53,9 +76,12 @@ public record RecordedWiki(McpWiki remote, WikiServer server, WikiCallLog journa
             journal.finish(id, "OK", count, summary(answer));
             return answer;
         } catch (RuntimeException unavailable) {
-            String status = unavailable instanceof McpWiki.IndexBuilding ? "INDEXING" : "ERROR";
+            String status = unavailable instanceof IndexBuilding ? "INDEXING" : "ERROR";
             journal.finish(id, status, null, null);
-            throw new WikiUnavailableException("Wiki " + server.language() + " " + tool + " " + status);
+            String detail = "Wiki " + server.language() + " " + server.protocol() + " " + tool + " " + status;
+            if (unavailable instanceof WikiUnavailableException.Temporary || unavailable instanceof IndexBuilding)
+                throw new WikiUnavailableException.Temporary(detail);
+            throw new WikiUnavailableException(detail);
         }
     }
 
