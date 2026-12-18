@@ -32,8 +32,7 @@ header {
     gap: 1rem;
 }
 .admin > header { height: 100dvh; position: sticky; top: 0; overflow-y: auto }
-.brand { display: flex; align-items: center; gap: .7rem; font-size: 1.17rem; letter-spacing: -.04em }
-.brand svg { color: var(--accent) }
+.brand { letter-spacing: -.04em }
 nav { display: grid; gap: .1rem; margin-bottom: auto }
 nav a {
     padding: .52rem .9rem;
@@ -251,8 +250,8 @@ nav a:hover svg, nav [aria-current] svg { color: currentColor }
 
 /* The control room shares the login's copper and teal palette. */
 
-.brand b, .admin .brand svg { color: var(--copper) }
-.admin .brand { margin: 0 .4rem .3rem; gap: .55rem; font-size: 1.24rem }
+.brand b { color: var(--copper) }
+.admin .brand { margin: 0 .4rem .3rem; font-size: 1.24rem }
 .admin > header { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 4%, var(--card)),var(--card) 16%) }
 .admin > header button svg { vertical-align: -.2em; margin-right: .25rem }
 .admin main { padding-top: 1rem }

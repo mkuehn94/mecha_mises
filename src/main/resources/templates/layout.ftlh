@@ -13,7 +13,7 @@
 <body class="<#if menu>admin<#else>signin</#if>">
 <#if menu>
 <header>
-    <strong class="brand"><svg aria-hidden="true" viewBox="0 0 40 36" width="38" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 19Q20 5 30 19L28 26H12Z M12 22 5 19 3 12 M28 22 35 19 37 12 M10 23 5 25 3 29 M30 23 35 25 37 29 M14 26 10 29 9 33 M26 26 30 29 31 33 M3 12Q0 6 6 3L6 8 11 6Q10 14 3 12 M37 12Q40 6 34 3L34 8 29 6Q30 14 37 12"/><path d="M16 20h1m6 0h1" stroke="var(--accent)" stroke-width="3.5"/></svg><span>Mecha <b>Mises</b></span></strong>
+    <strong class="brand">Mecha <b>Mises</b></strong>
         <#include "navigation.ftlh">
         <form class="themes" method="post" action="<@spring.url "/theme"/>" aria-label="<@spring.message "theme.title"/>">
             <small role="alert" hidden><@spring.message "theme.failed"/></small>
