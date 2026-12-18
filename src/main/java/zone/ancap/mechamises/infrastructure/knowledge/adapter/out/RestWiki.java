@@ -48,14 +48,19 @@ final class RestWiki implements Wiki {
         do {
             int limit = Math.min(50, maxHits - hits.size());
             var reply = searchPage(query, limit, cursor);
-            var batch = reply.path("hits");
-            if (!batch.isArray() || batch.size() > limit) throw malformed();
-            if (batch.isEmpty() && reply.path("index_building").asBoolean(false)) throw new IndexBuilding();
+            var batch = checkedHits(reply, limit);
             for (var hit : batch) hits.add(toHit(hit));
             cursor = next(reply.path("next_cursor"), cursors);
             if (batch.isEmpty() && cursor != null) throw malformed();
         } while (cursor != null && hits.size() < maxHits);
         return List.copyOf(hits);
+    }
+
+    private static JsonNode checkedHits(JsonNode reply, int limit) {
+        var batch = reply.path("hits");
+        if (!batch.isArray() || batch.size() > limit) throw malformed();
+        if (batch.isEmpty() && reply.path("index_building").asBoolean(false)) throw new IndexBuilding();
+        return batch;
     }
 
     private JsonNode searchPage(String query, int limit, Integer cursor) {

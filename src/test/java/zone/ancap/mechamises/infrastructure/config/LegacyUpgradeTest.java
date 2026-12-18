@@ -17,6 +17,33 @@ import zone.ancap.mechamises.infrastructure.answering.adapter.out.JdbiDrafts;
 
 class LegacyUpgradeTest {
     @Test
+    void existingWikiCredentialsVersionsAndHistoryStayWithMcp(@TempDir Path temp) {
+        var ds = new DriverManagerDataSource("jdbc:sqlite:" + temp.resolve("wiki.db"));
+        Flyway.configure().dataSource(ds).target("29").load().migrate();
+        var db = Jdbi.create(ds);
+        db.useHandle(h -> {
+            h.execute(
+                    "INSERT INTO wiki_server VALUES ('EN',7,1,'https://wiki.example/mcp',15,30,3,'Sources','cipher','admin',42)");
+            h.execute("""
+                 INSERT INTO wiki_call(x_account_id,test,language,endpoint,tool,argument,started_at,status)
+                 VALUES ('42',0,'EN','https://wiki.example/mcp','wiki_search','tax',42,'OK')
+                 """);
+        });
+        Flyway.configure().dataSource(ds).load().migrate();
+        db.useHandle(h -> {
+            assertThat(h.createQuery(
+                                    "SELECT protocol FROM wiki_server WHERE language='EN' AND version=7 AND encrypted_key='cipher'")
+                            .mapTo(String.class)
+                            .one())
+                    .isEqualTo("MCP");
+            assertThat(h.createQuery("SELECT protocol FROM wiki_call WHERE argument='tax'")
+                            .mapTo(String.class)
+                            .one())
+                    .isEqualTo("MCP");
+        });
+    }
+
+    @Test
     void upgradeKeepsSourcesAndExpensesButQuarantinesOldDrafts(@TempDir Path temp) {
         var ds = new DriverManagerDataSource("jdbc:sqlite:" + temp.resolve("before.db") + "?foreign_keys=on");
         Flyway.configure().dataSource(ds).target("7").load().migrate();
