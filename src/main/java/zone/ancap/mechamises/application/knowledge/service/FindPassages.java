@@ -3,7 +3,9 @@ package zone.ancap.mechamises.application.knowledge.service;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import zone.ancap.mechamises.application.knowledge.port.out.Wiki;
 import zone.ancap.mechamises.domain.knowledge.Passage;
@@ -16,7 +18,12 @@ public class FindPassages {
     /** Some hits are ignored, so more are requested than needed. */
     private static final int HITS_PER_PASSAGE = 4;
 
-    public record Selection(Wiki wiki, int maxPassages, Set<String> ignoredHeadings) {}
+    public record Selection(
+            Wiki wiki, int maxPassages, Set<String> ignoredHeadings, Supplier<Optional<Selection>> backup) {
+        public Selection(Wiki wiki, int maxPassages, Set<String> ignoredHeadings) {
+            this(wiki, maxPassages, ignoredHeadings, Optional::empty);
+        }
+    }
 
     private final Supplier<Selection> current;
 
@@ -34,7 +41,10 @@ public class FindPassages {
      * @throws WikiUnavailableException if the wiki does not answer properly
      */
     public List<Passage> matching(String searchTerms) {
-        var selection = current.get();
+        return using(selection -> matching(selection, searchTerms));
+    }
+
+    private static List<Passage> matching(Selection selection, String searchTerms) {
         var wiki = selection.wiki();
         int maxPassages = selection.maxPassages();
         Map<String, WikiPage> pagesByPath = new HashMap<>();
@@ -51,7 +61,21 @@ public class FindPassages {
      * @throws WikiUnavailableException if it does not
      */
     public void checkAvailable() {
-        current.get().wiki().checkAvailable();
+        using(selection -> {
+            selection.wiki().checkAvailable();
+            return null;
+        });
+    }
+
+    private <T> T using(Function<Selection, T> operation) {
+        var selection = current.get();
+        try {
+            return operation.apply(selection);
+        } catch (WikiUnavailableException.Temporary failure) {
+            // Restart the whole lookup. A page path is meaningful only in the wiki that returned it.
+            var backup = selection.backup().get().orElseThrow(() -> failure);
+            return operation.apply(backup);
+        }
     }
 
     private static Passage passageBehind(SearchHit hit, WikiPage page) {

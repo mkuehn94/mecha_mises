@@ -121,6 +121,37 @@ class FindPassagesTest {
         assertThatThrownBy(() -> search.matching("labor")).isSameAs(failure);
     }
 
+    @Test
+    void restartsTheSearchOnTheBackupOnlyForTemporaryOutages() {
+        Wiki primary = mock(Wiki.class);
+        var secondary = new FindPassages.Selection(wiki, 1, Set.of());
+        var search = new FindPassages(
+                () -> new FindPassages.Selection(primary, 2, Set.of(), () -> java.util.Optional.of(secondary)));
+        wiki.hits = List.of(hit("Core idea"));
+        when(primary.search("labor", 8)).thenReturn(List.of(new SearchHit("primary.md", "Title", "Section", "text")));
+        when(primary.page("primary.md")).thenThrow(new WikiUnavailableException.Temporary("timeout"));
+        assertThat(search.matching("labor")).extracting(Passage::text).containsExactly("A price control on labor.");
+        assertThat(wiki.pagesFetched).containsExactly(PATH);
+        assertThat(search.matching("absent")).isEmpty();
+        when(primary.search("restricted", 8)).thenThrow(new WikiUnavailableException("unauthorized"));
+        assertThatThrownBy(() -> search.matching("restricted")).hasMessage("unauthorized");
+        assertThat(wiki.pagesFetched).containsExactly(PATH);
+    }
+
+    @Test
+    void checksAvailabilityOnTheBackupOnce() {
+        Wiki first = mock(Wiki.class), second = mock(Wiki.class);
+        var failure = new WikiUnavailableException.Temporary("offline");
+        doThrow(failure).when(first).checkAvailable();
+        doThrow(failure).when(second).checkAvailable();
+        var secondary = new FindPassages.Selection(second, 1, Set.of());
+        var search = new FindPassages(
+                () -> new FindPassages.Selection(first, 1, Set.of(), () -> java.util.Optional.of(secondary)));
+        assertThatThrownBy(search::checkAvailable).isSameAs(failure);
+        verify(second).checkAvailable();
+        assertThatThrownBy(new FindPassages(first, 1, Set.of())::checkAvailable).isSameAs(failure);
+    }
+
     private static SearchHit hit(String heading) {
         return new SearchHit(PATH, "Minimum wage", heading, "a snippet");
     }
