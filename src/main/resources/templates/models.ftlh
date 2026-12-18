@@ -47,7 +47,7 @@
         <label>${de?then("Suchbegriffe","Search terms")}
             <textarea name="searchTerms" rows="7" maxlength="32000" required>${instructions.searchTerms()}</textarea>
         </label>
-        <label>${de?then("Blockierte Anbieter für alle Aufgaben (kommagetrennt)","Blocked providers for all tasks (comma-separated)")}
+        <label>${de?then("Blockierte Anbieter bei Surplus Intelligence (kommagetrennt)","Blocked providers at Surplus Intelligence (comma-separated)")}
             <input name="blockedProviders" value="${instructions.blockedProviders()?join(", ")}">
         </label>
         <button type="submit" class="primary"><@spring.message "settings.save"/></button>

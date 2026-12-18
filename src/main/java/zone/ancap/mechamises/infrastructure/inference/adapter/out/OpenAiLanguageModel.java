@@ -3,8 +3,10 @@ package zone.ancap.mechamises.infrastructure.inference.adapter.out;
 import com.openai.core.JsonValue;
 import com.openai.models.completions.CompletionUsage;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -28,14 +30,14 @@ public class OpenAiLanguageModel implements LanguageModel {
 
     private final OpenAiChatModel chatModel;
 
-    private final java.util.function.Supplier<List<String>> blocked;
+    private final Supplier<Map<String, Object>> routing;
 
     public OpenAiLanguageModel(InferenceProperties properties) {
         this(properties, properties::blockedProviders);
     }
 
-    public OpenAiLanguageModel(InferenceProperties properties, java.util.function.Supplier<List<String>> blocked) {
-        this.blocked = blocked;
+    public OpenAiLanguageModel(InferenceProperties properties, Supplier<List<String>> blocked) {
+        this.routing = routingFor(properties.baseUrl(), blocked);
         OpenAiChatOptions options = OpenAiChatOptions.builder()
                 .baseUrl(properties.baseUrl().toString())
                 .apiKey(properties.apiKey())
@@ -50,8 +52,12 @@ public class OpenAiLanguageModel implements LanguageModel {
     }
 
     /** A field of Surplus Intelligence, which passes each request on to one of several providers. */
-    private static Map<String, Object> routingFor(List<String> providers) {
-        return providers.isEmpty() ? Map.of() : Map.of("providers_blocked", providers);
+    static Supplier<Map<String, Object>> routingFor(URI baseUrl, Supplier<List<String>> providers) {
+        if (!"api.surplusintelligence.ai".equalsIgnoreCase(baseUrl.getHost())) return Map::of;
+        return () -> {
+            var blocked = providers.get();
+            return blocked.isEmpty() ? Map.of() : Map.of("providers_blocked", blocked);
+        };
     }
 
     @Override
@@ -71,7 +77,7 @@ public class OpenAiLanguageModel implements LanguageModel {
         OpenAiChatOptions options = chatModel
                 .getOptions()
                 .mutate()
-                .extraBody(routingFor(blocked.get()))
+                .extraBody(routing.get())
                 .model(request.model())
                 .maxTokens(request.maxOutputTokens())
                 .build();

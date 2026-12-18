@@ -61,20 +61,42 @@ class OpenAiLanguageModelTest {
     @Test
     void updatesAndClearsProviderRestrictionsBetweenRequests() {
         var blocked = new java.util.concurrent.atomic.AtomicReference<>(List.of("acme"));
-        model = new OpenAiLanguageModel(
-                new InferenceProperties(
-                        URI.create("http://localhost:" + server.getAddress().getPort() + "/v1"),
-                        "test-key",
-                        Duration.ofSeconds(5),
-                        List.of("google")),
-                blocked::get);
-        status = 503;
-        body = "{}";
-        assertUnavailable();
+        var active = OpenAiLanguageModel.routingFor(URI.create("https://api.surplusintelligence.ai/v1"), blocked::get);
+        assertThat(active.get())
+                .containsOnlyKeys("providers_blocked")
+                .containsEntry("providers_blocked", List.of("acme"));
         blocked.set(List.of());
-        assertUnavailable();
-        assertThat(requests.getFirst().at("/providers_blocked/0").asString()).isEqualTo("acme");
-        assertThat(requests.getLast().has("providers_blocked")).isFalse();
+        assertThat(active.get()).isEmpty();
+    }
+
+    @Test
+    void doesNotSendRoutingExtensionsToOtherProviders() {
+        for (String host :
+                List.of("api.venice.ai/api/v1", "api.openai.com/v1", "api.surplusintelligence.ai.example.org/v1")) {
+            assertThat(OpenAiLanguageModel.routingFor(URI.create("https://" + host), () -> List.of("google"))
+                            .get())
+                    .isEmpty();
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"/api/v1", "/gateway/openai/v1"})
+    void preservesCustomBasePathsAndSendsOnlyStandardFields(String path) {
+        server.createContext(path + "/chat/completions", this::handle);
+        model = new OpenAiLanguageModel(new InferenceProperties(
+                URI.create("http://localhost:" + server.getAddress().getPort() + path),
+                "test-key",
+                Duration.ofSeconds(5),
+                List.of("google")));
+        body = """
+            {"id":"chatcmpl-1","object":"chat.completion","created":1797525690,"model":"some-model",
+            "choices":[{"index":0,"message":{"role":"assistant","content":"Vienna"},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":12,"completion_tokens":1,"total_tokens":13}}""";
+        assertThat(model.complete(REQUEST).text()).isEqualTo("Vienna");
+        assertThat(requests)
+                .singleElement()
+                .satisfies(request -> assertThat(request.propertyNames())
+                        .containsExactlyInAnyOrder("model", "messages", "max_tokens"));
     }
 
     @Test
@@ -90,7 +112,7 @@ class OpenAiLanguageModelTest {
         assertThat(requests).singleElement().satisfies(request -> {
             assertThat(request.get("model").asString()).isEqualTo("some-model");
             assertThat(request.get("max_tokens").asInt()).isEqualTo(200);
-            assertThat(request.at("/providers_blocked/0").asString()).isEqualTo("google");
+            assertThat(request.has("providers_blocked")).isFalse();
             assertThat(request.at("/messages/0/role").asString()).isEqualTo("system");
             assertThat(request.at("/messages/0/content").asString()).isEqualTo("Answer with one word.");
             assertThat(request.at("/messages/1/role").asString()).isEqualTo("user");

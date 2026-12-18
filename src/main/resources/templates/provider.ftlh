@@ -12,7 +12,9 @@
         <p class="note">${de?then("Diese Verbindung gilt für alle Modellaufgaben und den Testchat.", "This connection applies to all model tasks and the test chat.")}</p>
         <label for="baseUrl">${de?then("API-Basisadresse (OpenAI-kompatibel)","API base URL (OpenAI compatible)")}</label>
         <input type="url" required id="baseUrl" name="baseUrl" value="${provider.baseUrl()}" list="providers">
-        <datalist id="providers"><option value="https://api.surplusintelligence.ai/v1">Surplus Intelligence</option></datalist>
+        <datalist id="providers"><option value="https://api.surplusintelligence.ai/v1">Surplus Intelligence</option>
+            <option value="https://api.venice.ai/api/v1">Venice</option>
+        </datalist>
         <label for="apiKey">${de?then("API-Schlüssel des Anbieters","Provider API key")} · ${provider.configured()?then(de?then("hinterlegt","configured"),de?then("fehlt","missing"))}</label>
         <#if !provider.canStoreKey()>
             <p class="note">${de?then("Zum Speichern eines Schlüssels zuerst TOKEN_ENCRYPTION_KEY auf dem Server setzen.","Set TOKEN_ENCRYPTION_KEY on the server before storing a key.")}</p>

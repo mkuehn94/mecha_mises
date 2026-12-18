@@ -18,6 +18,16 @@ For headless administration see [API keys and CLI](../API.md) and [OpenAPI](../o
 Before enabling automation, set up [independent outage monitoring](../../deploy/monitor/README.md)
 and rehearse [backup and recovery](../operations/recovery.md).
 
+## Model providers
+
+Use the base URL without the final `/models` or `/chat/completions` path.
+
+- **Surplus Intelligence** uses `https://api.surplusintelligence.ai/v1`. Only this host receives the `providers_blocked` routing option.
+- **[Venice](https://docs.venice.ai/api-reference/endpoint/chat/completions)** uses `https://api.venice.ai/api/v1`.
+- **Other providers** need bearer authentication, a model list and OpenAI-compatible chat completions with `max_tokens`. Confirm that the assigned models support chat and that your key has inference access.
+
+After switching providers, refresh the model list and check all four assignments. A listed model may still require additional permissions or credit. If the provider omits `usage.cost`, check spending directly with the provider.
+
 ## Configuration
 
 Environment variables provide startup settings. Keep secrets outside Git. Runtime changes to bot
