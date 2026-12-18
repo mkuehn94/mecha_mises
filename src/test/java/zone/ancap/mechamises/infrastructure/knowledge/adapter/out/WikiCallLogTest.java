@@ -16,7 +16,8 @@ class WikiCallLogTest {
     @Test
     void logsTheActualQueryAndRankedResultsWithoutCredentials() throws Exception {
         var journal = new WikiCallLog(TestDatabase.create());
-        var settings = new WikiServer(Language.DE, true, URI.create("https://wiki.example/mcp"), 5, 5, 1, Set.of());
+        var settings = new WikiServer(
+                Language.DE, WikiServer.Protocol.MCP, true, URI.create("https://wiki.example/mcp"), 5, 5, 1, Set.of());
         try (var server = new FakeMcpServer()) {
             server.replyWith("""
                 {"index_building":false,"hits":[{"path":"x.md","title":"Mindestlohn","heading":"","snippet":"Lohn","score":26.2}]}

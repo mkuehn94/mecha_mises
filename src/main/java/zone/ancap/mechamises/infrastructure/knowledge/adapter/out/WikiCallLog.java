@@ -10,6 +10,7 @@ public record WikiCallLog(Jdbi db) {
     public record Call(
             long id,
             String language,
+            String protocol,
             String endpoint,
             String tool,
             String argument,
@@ -24,13 +25,14 @@ public record WikiCallLog(Jdbi db) {
 
     long start(WikiServer server, String tool, String argument, Integer maxHits) {
         return db.withHandle(h -> h.createQuery("""
-            INSERT INTO wiki_call(x_account_id,mention_id,test,language,endpoint,tool,argument,max_hits,started_at,status)
-            VALUES ((SELECT account_id FROM current_bot),:mention,:test,:lang,:url,:tool,:arg,:hits,:at,'RUNNING')
+            INSERT INTO wiki_call(x_account_id,mention_id,test,language,protocol,endpoint,tool,argument,max_hits,started_at,status)
+            VALUES ((SELECT account_id FROM current_bot),:mention,:test,:lang,:protocol,:url,:tool,:arg,:hits,:at,'RUNNING')
             RETURNING id
             """)
                 .bind("mention", QueryContext.MENTION.isBound() ? QueryContext.MENTION.get() : null)
                 .bind("test", QueryContext.TEST.orElse(false))
                 .bind("lang", server.language().name())
+                .bind("protocol", server.protocol().name())
                 .bind("url", server.endpoint().toString())
                 .bind("tool", tool)
                 .bind("arg", argument)
@@ -62,6 +64,7 @@ public record WikiCallLog(Jdbi db) {
                 .map((r, ctx) -> new Call(
                         r.getLong("id"),
                         r.getString("language"),
+                        r.getString("protocol"),
                         r.getString("endpoint"),
                         r.getString("tool"),
                         r.getString("argument"),

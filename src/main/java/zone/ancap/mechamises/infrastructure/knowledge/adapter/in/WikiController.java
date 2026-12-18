@@ -40,6 +40,7 @@ public class WikiController {
     public record Form(
             long version,
             Language language,
+            WikiServer.Protocol protocol,
             boolean enabled,
             String endpoint,
             int timeoutSeconds,
@@ -57,7 +58,14 @@ public class WikiController {
                     .filter(s -> !s.isEmpty())
                     .collect(Collectors.toSet());
             return new WikiServer(
-                    language, enabled, URI.create(endpoint.strip()), timeoutSeconds, maxHits, maxPassages, headings);
+                    language,
+                    Objects.requireNonNullElse(protocol, WikiServer.Protocol.MCP),
+                    enabled,
+                    URI.create(endpoint.strip()),
+                    timeoutSeconds,
+                    maxHits,
+                    maxPassages,
+                    headings);
         }
 
         String query() {
@@ -74,8 +82,8 @@ public class WikiController {
     @GetMapping("/api/v1/wikis")
     @ResponseBody
     Overview overview(@RequestParam(required = false) String mention) {
-        var settings = Arrays.stream(Language.values())
-                .map(servers::active)
+        var settings = Arrays.stream(WikiServer.Protocol.values())
+                .flatMap(protocol -> Arrays.stream(Language.values()).map(lang -> servers.connection(lang, protocol)))
                 .map(c -> new Summary(c.version(), c.server(), !c.key().isBlank()))
                 .toList();
         return new Overview(settings, journal.recent(mention));
