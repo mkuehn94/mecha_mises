@@ -100,6 +100,25 @@ async function queues(page, js) {
     assert.equal(await author.inputValue(), '123');
 }
 
+async function checkWikiConnections(page,base) {
+    await page.goto(base + 'wikis');
+    const forms = page.locator('form:has(input[name=protocol])');
+    assert.equal(await forms.count(), 4);
+    for(const language of ['DE','EN']) {
+        for(const protocol of ['REST','MCP']) {
+            const form = forms.filter({has: page.locator('input[name=language][value=' + language + ']')})
+                .filter({has: page.locator('input[name=protocol][value=' + protocol + ']')});
+            assert.equal(await form.count(), 1);
+            assert.equal(await form.locator('button[value=TOOLS]').count(), protocol === 'MCP' ? 1 : 0);
+            if (protocol === 'REST') {
+                assert.equal(await form.locator('input[name=endpoint]').inputValue(),
+                    'https://liberty-wiki-' + language.toLowerCase() + '.moltrepublic.ai/api/v1/');
+                assert.equal(await form.locator('select[name=enabled]').inputValue(), 'false');
+            }
+        }
+    }
+}
+
 async function editDuringRefresh(page, base) {
     await page.goto(base + 'wikis');
     await page.locator('details:has(input[name=endpoint]) summary').first().click();
@@ -169,6 +188,7 @@ async function exercise(browser, base, locale, js, width, x) {
         await review(page, base, path.join(work, 'browser.db'), x, js, locale === 'de-DE');
         await appearance(page, base, locale);
         await testPages(page, base, label, locale);
+        await checkWikiConnections(page, base);
         if (js) await editDuringRefresh(page, base);
         await page.locator('nav a[href$="/chat"]').click();
         await page.locator('form[method="post"][action$="/chat"] button[type=submit]').click();

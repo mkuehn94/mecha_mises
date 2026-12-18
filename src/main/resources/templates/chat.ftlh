@@ -49,7 +49,7 @@
                     <ol>
                         <#list msg.steps() as step><li><@labels.label "step" step.name()/> · <@labels.label "queue" step.status()/> <#if step.duration()??>· ${step.duration()} ms</#if></li></#list>
                     </ol>
-                    <#list msg.searches() as search><p>${search.tool()} · ${search.argument()} · <@labels.label "wiki" search.status()/></p></#list>
+                    <#list msg.searches() as search><p>${search.protocol()} · <@labels.wikiOperation search.protocol() search.tool()/> · ${search.argument()} · <@labels.label "wiki" search.status()/></p></#list>
                     <#list msg.sources() as source><h3>${source.title()}</h3><p class="passage">${source.passage()}</p></#list>
                     <#list msg.charges() as charge><p><@labels.label "costs" charge.task()/> · ${(charge.model())!"—"} · ${charge.usd()?c} USD</p></#list>
                 </details>

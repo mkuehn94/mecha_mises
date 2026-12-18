@@ -34,7 +34,7 @@ public class ChatHistory {
 
     public record Charge(String task, String model, BigDecimal usd) {}
 
-    public record Search(String tool, String argument, String status) {}
+    public record Search(String protocol, String tool, String argument, String status) {}
 
     public record Message(
             String id,
@@ -197,9 +197,10 @@ public class ChatHistory {
     }
 
     private static List<Search> searches(Handle h, String id) {
-        return h.createQuery("SELECT tool,argument,status FROM wiki_call WHERE mention_id=:id AND test=1 ORDER BY id")
+        return h.createQuery(
+                        "SELECT protocol,tool,argument,status FROM wiki_call WHERE mention_id=:id AND test=1 ORDER BY id")
                 .bind("id", id)
-                .map((r, c) -> new Search(r.getString(1), r.getString(2), r.getString(3)))
+                .map((r, c) -> new Search(r.getString(1), r.getString(2), r.getString(3), r.getString(4)))
                 .list();
     }
 }

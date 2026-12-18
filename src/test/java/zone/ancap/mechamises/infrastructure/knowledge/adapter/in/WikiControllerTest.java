@@ -54,12 +54,41 @@ class WikiControllerTest {
                         .contentType("application/json")
                         .content(update))
                 .andExpect(status().isConflict());
+        mvc.perform(post("/wikis")
+                        .with(user("admin"))
+                        .with(csrf())
+                        .param("language", "DE")
+                        .param("protocol", "REST")
+                        .param("enabled", "true")
+                        .param("version", "0")
+                        .param("endpoint", "https://wiki.example.org/api/v1/")
+                        .param("timeoutSeconds", "10")
+                        .param("maxHits", "80")
+                        .param("maxPassages", "3")
+                        .param("action", "SAVE")
+                        .param("apiKey", "test-secret-rest"))
+                .andExpect(redirectedUrl("/wikis?saved"));
+        mvc.perform(post("/api/v1/wikis")
+                        .header("Authorization", auth)
+                        .contentType("application/json")
+                        .content(update.replace("\"DE\"", "\"EN\",\"protocol\":\"REST\"")
+                                .replace("/mcp", "/api/v1/")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[3].server.protocol").value("REST"))
+                .andExpect(jsonPath("$[3].server.language").value("EN"));
         mvc.perform(get("/api/v1/wikis").header("Authorization", auth))
+                .andExpect(jsonPath("$.servers.length()").value(4))
+                .andExpect(jsonPath("$.servers[0].server.protocol").value("MCP"))
+                .andExpect(jsonPath("$.servers[2].server.protocol").value("REST"))
+                .andExpect(jsonPath("$.servers[2].server.endpoint").value("https://wiki.example.org/api/v1/"))
+                .andExpect(content().string(not(containsString("test-secret-rest"))))
                 .andExpect(jsonPath("$.servers[0].server.endpoint").value("https://wiki.example.org/mcp"))
                 .andExpect(jsonPath("$.servers[0].keyConfigured").value(true))
                 .andExpect(content().string(not(containsString("test-secret-abc"))));
         mvc.perform(get("/wikis").with(user("admin")).locale(Locale.ENGLISH))
                 .andExpect(content().string(containsString("wiki.example.org")))
+                .andExpect(content().string(containsString("Fallback")))
+                .andExpect(content().string(not(containsString("test-secret-rest"))))
                 .andExpect(content().string(not(containsString("test-secret-abc"))));
     }
 }

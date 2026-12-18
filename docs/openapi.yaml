@@ -645,7 +645,7 @@ paths:
   /wikis:
     get:
       operationId: wikis
-      summary: Verbindungen und letzte 100 MCP-Aufrufe
+      summary: Verbindungen und letzte 100 Wiki-Aufrufe (MCP und REST)
       x-permission: READ
       parameters:
       - name: mention
@@ -661,7 +661,7 @@ paths:
         '403': {$ref: '#/components/responses/Error403'}
     post:
       operationId: changeWiki
-      summary: Konfiguration speichern oder mit tatsächlichem MCP-Server testen
+      summary: Konfiguration speichern oder die gewählte REST- oder MCP-Verbindung testen
       x-permission: CONFIGURE
       requestBody:
         required: true
@@ -1514,6 +1514,7 @@ components:
     WikiServer:
       type: object
       properties:
+        protocol: {type: string, enum: [MCP, REST]}
         language:
           type: string
           enum: [DE, EN]
@@ -1534,6 +1535,7 @@ components:
     Call:
       type: object
       properties:
+        protocol: {type: string, enum: [MCP, REST]}
         id: {type: integer, format: int64}
         language: {type: string}
         endpoint: {type: string}
@@ -1574,6 +1576,7 @@ components:
     WikiForm:
       type: object
       properties:
+        protocol: {type: string, enum: [MCP, REST], default: MCP}
         version: {type: integer, format: int64}
         language:
           type: string
@@ -1634,6 +1637,7 @@ components:
     Search:
       type: object
       properties:
+        protocol: {type: string, enum: [MCP, REST]}
         tool: {type: string}
         argument: {type: string}
         status: {type: string}
