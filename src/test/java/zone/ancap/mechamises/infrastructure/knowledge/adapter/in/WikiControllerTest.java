@@ -25,6 +25,23 @@ class WikiControllerTest {
     @Autowired
     ManageKeys keys;
 
+    @Autowired
+    org.jdbi.v3.core.Jdbi db;
+
+    @Test
+    void explainsRejectedKeysInBothLanguages() throws Exception {
+        db.useHandle(h -> h.execute("""
+            INSERT INTO wiki_call(x_account_id,test,language,protocol,endpoint,tool,argument,started_at,status,result)
+            VALUES ((SELECT account_id FROM current_bot),1,'EN','REST','https://wiki.example/api/v1/','ping','',42,'ERROR','HTTP 401')
+            """));
+        mvc.perform(get("/wikis").with(user("admin")).locale(Locale.GERMAN))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("HTTP 401 · Das Wiki hat den API-Schlüssel abgelehnt")));
+        mvc.perform(get("/wikis").with(user("admin")).locale(Locale.ENGLISH))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("HTTP 401 · The wiki rejected the API key")));
+    }
+
     @Test
     void exposesBothServersAndNeverReturnsTheApiKey() throws Exception {
         var auth = "Bearer "

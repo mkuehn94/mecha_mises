@@ -4,6 +4,9 @@
 <#assign de = .lang == "de">
 <@layout.page titleKey="wikis.title">
     <#if RequestParameters.saved??><p role="status"><@spring.message "settings.saved"/></p></#if>
+    <#if wikiStatus??>
+        <p role="alert" class="error">${wikiLanguage} · REST · HTTP ${wikiStatus?c} · <@labels.wikiHint wikiStatus?c/></p>
+    </#if>
     <#if failed??><p role="alert" class="error">${de?then("Vorgang fehlgeschlagen. Einstellungen, Schlüssel und Erreichbarkeit prüfen.", "Operation failed. Check settings, key and connectivity.")}</p></#if>
     <#if probe??><section><h2>${de?then("Testergebnis","Test result")}</h2><p class="passage">${probe}</p></section></#if>
     <p>${de?then("REST hat Vorrang. Bei vorübergehenden Ausfällen übernimmt MCP derselben Sprache. Tests nutzen nur die gewählte Verbindung.", "REST takes priority. During temporary outages, MCP takes over in the same language. Tests use only the selected connection.")}</p>
@@ -67,7 +70,9 @@
                 <#if call.mentionId()?? && !call.test()>
                     · <a href="<@spring.url "/queues/"/>${call.mentionId()?url("UTF-8")}">#${call.mentionId()}</a>
                 </#if></p>
-                <p class="passage">${call.result()!}</p>
+                <#if call.status()=="ERROR" && (call.result()!"")?matches("HTTP [0-9]{3}")>
+                    <p class="error">${call.result()} · <@labels.wikiHint call.result()?keep_after("HTTP ")/></p>
+                <#else><p class="passage">${call.result()!}</p></#if>
             </details>
         <#else><p>${de?then("Noch keine Abfragen","No queries yet")}</p></#list>
     </section>

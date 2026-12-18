@@ -101,6 +101,9 @@ public class WikiController {
             var result = execute(form, operator);
             if (form.action() == Action.SAVE) return "redirect:/wikis?saved";
             model.addAttribute("probe", result.toString());
+        } catch (WikiHttpError failure) {
+            model.addAttribute("wikiStatus", failure.status());
+            model.addAttribute("wikiLanguage", form.language());
         } catch (IllegalArgumentException | ConcurrentModificationException | WikiUnavailableException e) {
             model.addAttribute("failed", true);
         }
@@ -116,6 +119,9 @@ public class WikiController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         } catch (ConcurrentModificationException e) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
+        } catch (WikiHttpError failure) {
+            return org.springframework.http.ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                    .body(Map.of("wikiStatus", failure.status()));
         } catch (WikiUnavailableException e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
         }

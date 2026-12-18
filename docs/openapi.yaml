@@ -688,7 +688,14 @@ paths:
         '401': {$ref: '#/components/responses/Error401'}
         '403': {$ref: '#/components/responses/Error403'}
         '409': {$ref: '#/components/responses/Error409'}
-        '502': {$ref: '#/components/responses/Error502'}
+        '502':
+          description: Wiki nicht erreichbar oder Anfrage abgelehnt. Bei HTTP-Fehlern enthält wikiStatus den Status des Wikis.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  wikiStatus: {type: integer, minimum: 100, maximum: 599}
   /chat:
     get:
       operationId: chats
