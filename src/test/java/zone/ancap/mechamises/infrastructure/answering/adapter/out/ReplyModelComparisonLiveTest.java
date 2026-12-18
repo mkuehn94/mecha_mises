@@ -63,11 +63,14 @@ class ReplyModelComparisonLiveTest {
     void compareReplies() throws Exception {
         List<String> report = new ArrayList<>();
         for (Question question : QUESTIONS) {
-            String searchTerms = jobsWith(MODELS.getFirst()).searchTermsFor(question);
-            List<Source> sources = literature.find(searchTerms, question.language());
+            List<String> searches = jobsWith(MODELS.getFirst()).searchesFor(question);
+            List<Source> sources = searches.stream()
+                    .flatMap(search -> literature.find(search, question.language()).stream())
+                    .distinct()
+                    .toList();
             report.add("## " + question.text().value());
             question.context().ifPresent(context -> report.add("Replying to: " + context.value()));
-            report.add("Search terms: " + searchTerms);
+            report.add("Searches: " + searches);
             sources.forEach(source -> report.add("Source: " + source.title()));
             for (String model : MODELS) {
                 cost = BigDecimal.ZERO;

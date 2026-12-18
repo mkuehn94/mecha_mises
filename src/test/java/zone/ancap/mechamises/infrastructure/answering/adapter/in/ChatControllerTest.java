@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -104,7 +105,7 @@ class ChatControllerTest {
                 .andExpect(content().string(containsString("Approved")));
         mvc.perform(get("/chat").param("id", chat.id()).with(user("second"))).andExpect(status().isNotFound());
         assertThat(history.parent(chat, pending.id()).orElseThrow().text().value())
-                .isEqualTo("Approved");
+                .isEqualTo("User: @mecha_mises Was ist Inflation?\nMecha Mises: Approved");
         verifyNoInteractions(x);
     }
 
@@ -137,6 +138,40 @@ class ChatControllerTest {
         Integer live = db.withHandle(h ->
                 h.createQuery("SELECT count(*) FROM draft").mapTo(Integer.class).one());
         assertThat(live).isZero();
+    }
+
+    @Test
+    void followUpQuestionsKnowTheWholeConversation() throws Exception {
+        var chat = history.require("talker", history.create("talker", true));
+        when(wiki.find(any(), any())).thenReturn(List.of(new Source("Wiki", "Text")));
+        List<String> inputs = new ArrayList<>();
+        when(model.complete(any())).thenAnswer(call -> {
+            ModelRequest request = call.getArgument(0);
+            inputs.add(request.input());
+            return new Completion("Reply " + inputs.size(), 1, 1, BigDecimal.ZERO);
+        });
+
+        ask(chat.id(), "What is money in economics?", "");
+        ask(chat.id(), "Who said that first?", lastMessage(chat));
+        ask(chat.id(), "And in which book?", lastMessage(chat));
+
+        assertThat(inputs.getLast())
+                .contains("What is money in economics?", "Reply 2", "Who said that first?", "Reply 4");
+        mvc.perform(get("/chat").param("id", chat.id()).with(user("talker")))
+                .andExpect(content().string(containsString("value=\"" + lastMessage(chat) + "\" selected")));
+    }
+
+    private void ask(String chat, String text, String parent) throws Exception {
+        mvc.perform(post("/chat/" + chat + "/ask")
+                        .with(user("talker"))
+                        .with(csrf())
+                        .param("text", text)
+                        .param("parent", parent))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    private String lastMessage(ChatHistory.Conversation chat) {
+        return history.messages(chat).getLast().id();
     }
 
     @Autowired

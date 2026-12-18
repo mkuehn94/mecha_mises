@@ -1,9 +1,11 @@
 package zone.ancap.mechamises.application.answering.port.out;
 
+import java.util.List;
 import zone.ancap.mechamises.domain.answering.Question;
 
-/** Port: turns a question into the words to look up in the literature. */
+/** Port: turns a question into searches of the literature. */
 public interface SearchTermFinder {
 
-    String searchTermsFor(Question question);
+    /** Returns one search for a simple question and several for a post that asks about several things. */
+    List<String> searchesFor(Question question);
 }

@@ -4,11 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import zone.ancap.mechamises.application.answering.port.out.ProcessingSteps;
 import zone.ancap.mechamises.application.knowledge.service.QueryContext;
 import zone.ancap.mechamises.domain.answering.Language;
+import zone.ancap.mechamises.domain.answering.Source;
 import zone.ancap.mechamises.domain.answering.Triage;
 
 class SimulateMentionTest {
@@ -42,6 +44,35 @@ class SimulateMentionTest {
         peers.serious = false;
         var shortText = SimulateMention.mention("test", "me", "?", Optional.of(Language.GERMAN), Optional.empty());
         assertThat(chat.ask(shortText, true, ProcessingSteps.SILENT).status()).isEqualTo("ignored");
+    }
+
+    @Test
+    void answersAPostAboutSeveralThingsFromAllSearchesWithoutRepeatingPassages() {
+        var secession = new Source("Secession", "Small states.");
+        var defence = new Source("Defence", "Private protection.");
+        peers.searches = List.of("secession", "defence");
+        peers.sourcesBySearch.put("secession", List.of(secession, defence));
+        peers.sourcesBySearch.put("defence", List.of(defence));
+        peers.textsToWrite.add("Reply");
+        var mention = SimulateMention.mention(
+                "test", "me", "Secession, and who defends?", Optional.empty(), Optional.empty());
+
+        assertThat(chat.ask(mention, true, ProcessingSteps.SILENT).sources()).containsExactly(secession, defence);
+    }
+
+    @Test
+    void usesWhatItFoundIfTheWikiFailsDuringALaterSearch() {
+        peers.searches = List.of("secession", "defence");
+        peers.searchThatFails = "defence";
+        peers.textsToWrite.add("Reply");
+        var mention = SimulateMention.mention(
+                "test", "me", "Secession, and who defends?", Optional.empty(), Optional.empty());
+
+        assertThat(chat.ask(mention, true, ProcessingSteps.SILENT).status()).isEqualTo("answered");
+
+        peers.searchThatFails = "secession";
+        assertThatThrownBy(() -> chat.ask(mention, true, ProcessingSteps.SILENT))
+                .isInstanceOf(ServiceUnavailableException.class);
     }
 
     @Test

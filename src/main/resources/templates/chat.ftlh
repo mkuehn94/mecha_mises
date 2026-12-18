@@ -67,9 +67,10 @@
             </label>
             <label>${de?then("Antwort auf","In reply to")}
                 <select name="parent">
-                    <option value="">—</option>
-                    <#list messages as msg>
-                        <#if msg.status()=="answered"><option value="${msg.id()}">${msg.answer()?truncate(72)}</option></#if>
+                    <option value="">${de?then("Neues Thema","New topic")}</option>
+                    <#assign answered=messages?filter(m -> m.status()=="answered")>
+                    <#list answered as msg>
+                        <option value="${msg.id()}" <#if msg?is_last>selected</#if>>${msg.answer()?truncate(72)}</option>
                     </#list>
                 </select>
             </label>

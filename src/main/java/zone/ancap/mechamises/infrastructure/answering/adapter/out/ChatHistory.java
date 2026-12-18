@@ -10,6 +10,8 @@ import java.util.UUID;
 import org.jdbi.v3.core.Handle;
 import org.jdbi.v3.core.Jdbi;
 import org.springframework.stereotype.Repository;
+import zone.ancap.mechamises.application.answering.service.AnsweringSettings;
+import zone.ancap.mechamises.application.answering.service.Exchange;
 import zone.ancap.mechamises.application.answering.service.SimulateMention;
 import zone.ancap.mechamises.application.answering.service.SimulateMention.Result;
 import zone.ancap.mechamises.domain.answering.IgnoreReason;
@@ -17,15 +19,16 @@ import zone.ancap.mechamises.domain.answering.Language;
 import zone.ancap.mechamises.domain.answering.Mention;
 import zone.ancap.mechamises.domain.answering.ParentPost;
 import zone.ancap.mechamises.domain.answering.PostId;
-import zone.ancap.mechamises.domain.answering.PostText;
 import zone.ancap.mechamises.domain.answering.Source;
 
 @Repository
 public class ChatHistory {
     private final Jdbi db;
+    private final AnsweringSettings.Provider settings;
 
-    public ChatHistory(Jdbi db) {
+    public ChatHistory(Jdbi db, AnsweringSettings.Provider settings) {
         this.db = db;
+        this.settings = settings;
     }
 
     public record Conversation(String id, boolean automatic, Instant created) {}
@@ -75,16 +78,30 @@ public class ChatHistory {
                 .orElseThrow();
     }
 
+    /** Unlike on X, the parent of a test question holds the whole conversation that led to it. */
     public Optional<ParentPost> parent(Conversation chat, String parentId) {
         if (parentId == null || parentId.isBlank()) return Optional.empty();
-        return db.withHandle(h -> Optional.of(h.createQuery("""
-            SELECT answer FROM test_message WHERE chat_id=:chat AND id=:parent AND status='answered'
+        List<Exchange> newestFirst = conversationUpTo(chat, parentId);
+        if (newestFirst.isEmpty()) throw new NoSuchElementException();
+        int maxLength = settings.current().triage().mostCharacters();
+        return Optional.of(new ParentPost(new PostId(parentId), Exchange.transcript(newestFirst, maxLength)));
+    }
+
+    private List<Exchange> conversationUpTo(Conversation chat, String messageId) {
+        return db.withHandle(h -> h.createQuery("""
+            WITH RECURSIVE thread(parent_id, question, answer, age) AS (
+                SELECT parent_id, question, answer, 0 FROM test_message
+                WHERE chat_id=:chat AND id=:message AND status='answered'
+                UNION ALL
+                SELECT m.parent_id, m.question, m.answer, age + 1 FROM test_message m
+                JOIN thread ON m.id=thread.parent_id AND m.chat_id=:chat
+            )
+            SELECT question, answer FROM thread ORDER BY age
             """)
                 .bind("chat", chat.id)
-                .bind("parent", parentId)
-                .map((r, c) -> new ParentPost(new PostId(parentId), new PostText(r.getString("answer"))))
-                .findOne()
-                .orElseThrow(NoSuchElementException::new)));
+                .bind("message", messageId)
+                .map((r, c) -> new Exchange(r.getString("question"), r.getString("answer")))
+                .list());
     }
 
     public void start(Conversation chat, Mention mention) {

@@ -26,13 +26,13 @@ class ChatConfiguration {
 
     @Bean
     SimulateMention simulateMention(
-            Jdbi db,
             Expenses expenses,
             LimitProperties properties,
             ModelJobs jobs,
             Literature literature,
             AnsweringSettings.Provider settings) {
-        var screening = new MentionScreening(new ChatAllowance(db, expenses, properties.toLimits()), jobs);
+        var screening = new MentionScreening(
+                new ChatAllowance(expenses, properties.toLimits().dailyInferenceBudget()), jobs);
         return new SimulateMention(new PrepareAnswer(screening, new ReplyComposer(jobs, literature, jobs)), settings);
     }
 }

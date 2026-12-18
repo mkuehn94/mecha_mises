@@ -63,9 +63,24 @@ class ModelJobsTest {
     void findsSearchTermsInTheLanguageOfTheQuestion() {
         answer = "taxation coercion\n";
 
-        assertThat(jobs.searchTermsFor(QUESTION)).isEqualTo("taxation coercion");
+        assertThat(jobs.searchesFor(QUESTION)).containsExactly("taxation coercion");
         assertThat(requests.getFirst().model()).isEqualTo("medium-model");
         assertThat(requests.getFirst().input()).contains("<language>\nEnglish\n</language>");
+    }
+
+    @Test
+    void noticesThatTheModelDeclinesAfterAnExplanation() {
+        answer = "The sources say nothing about this.\n\nIGNORE";
+
+        assertThat(jobs.write(QUESTION, SOURCES, 280)).isEmpty();
+    }
+
+    @Test
+    void searchesSeparatelyForEachLineButAtMostThreeTimes() {
+        answer = "secession city states\n\n  private defence  \nsecession city states\nnuclear weapons\nfourth";
+
+        assertThat(jobs.searchesFor(QUESTION))
+                .containsExactly("secession city states", "private defence", "nuclear weapons");
     }
 
     @Test
@@ -114,7 +129,7 @@ class ModelJobsTest {
                 },
                 () -> SETTINGS);
 
-        assertThatThrownBy(() -> broken.searchTermsFor(QUESTION))
+        assertThatThrownBy(() -> broken.searchesFor(QUESTION))
                 .isInstanceOf(ServiceUnavailableException.class)
                 .hasMessage("Unavailable: language model (SEARCH_TERMS) · medium-model · down");
     }

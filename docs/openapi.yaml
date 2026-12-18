@@ -1618,7 +1618,9 @@ components:
         language:
           type: string
           enum: [GERMAN, ENGLISH]
-        parent: {type: string}
+        parent:
+          type: string
+          description: Beantwortete Nachricht, auf die sich die Frage bezieht. Das Modell erhält die Unterhaltung bis dorthin.
       required: [text]
     Answer:
       type: object

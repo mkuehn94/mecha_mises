@@ -1,12 +1,15 @@
 package zone.ancap.mechamises.application.answering.service;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import zone.ancap.mechamises.application.answering.port.out.Literature;
 import zone.ancap.mechamises.application.answering.port.out.ProcessingSteps;
 import zone.ancap.mechamises.application.answering.port.out.ReplyWriter;
 import zone.ancap.mechamises.application.answering.port.out.SearchTermFinder;
 import zone.ancap.mechamises.domain.answering.IgnoreReason;
+import zone.ancap.mechamises.domain.answering.Language;
 import zone.ancap.mechamises.domain.answering.Question;
 import zone.ancap.mechamises.domain.answering.ReplyText;
 import zone.ancap.mechamises.domain.answering.Source;
@@ -28,8 +31,9 @@ public class ReplyComposer {
     }
 
     Composition compose(Question question, int maxLength, ProcessingSteps steps) {
-        String searchTerms = steps.run("search_terms", () -> searchTermFinder.searchTermsFor(question));
-        List<Source> sources = steps.run("wiki", () -> literature.find(searchTerms, question.language()));
+        List<String> searches = steps.run("search_terms", () -> searchTermFinder.searchesFor(question));
+        List<Source> sources = steps.run("wiki", () -> findSources(searches, question.language()));
+        String searchTerms = String.join(" / ", searches);
         if (sources.isEmpty()) {
             return failed(IgnoreReason.NO_SOURCE_FOUND, "Searched for: " + searchTerms);
         }
@@ -37,6 +41,26 @@ public class ReplyComposer {
                 .orElseGet(() -> failed(
                         IgnoreReason.NO_SOURCE_FOUND,
                         "The sources do not answer the question. Searched for: " + searchTerms));
+    }
+
+    /**
+     * A passage that several searches find is used once. If the literature becomes unavailable in between, the passages
+     * found so far have to do.
+     */
+    private List<Source> findSources(List<String> searches, Language language) {
+        Set<Source> found = new LinkedHashSet<>();
+        for (String search : searches) {
+            try {
+                found.addAll(literature.find(search, language));
+            } catch (ServiceUnavailableException outage) {
+                if (found.isEmpty()) {
+                    throw outage;
+                }
+                log.log(System.Logger.Level.WARNING, "Continuing with fewer sources: {0}", outage.getMessage());
+                break;
+            }
+        }
+        return List.copyOf(found);
     }
 
     /** Gives the model one second chance if its first reply breaks a rule. Empty if the model declines to answer. */

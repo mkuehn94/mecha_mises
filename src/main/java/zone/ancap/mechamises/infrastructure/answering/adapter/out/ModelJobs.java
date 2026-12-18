@@ -24,6 +24,9 @@ public class ModelJobs implements MentionClassifier, SearchTermFinder, ReplyWrit
     /** Enough for a short answer by a model that thinks before it speaks. Some think for more than 2000 tokens. */
     private static final int MAX_OUTPUT_TOKENS = 4000;
 
+    /** Every search costs time and several requests to the wiki. */
+    private static final int MOST_SEARCHES = 3;
+
     private final LanguageModel model;
     private final ModelSettings.Provider settings;
 
@@ -38,9 +41,15 @@ public class ModelJobs implements MentionClassifier, SearchTermFinder, ReplyWrit
     }
 
     @Override
-    public String searchTermsFor(Question question) {
+    public List<String> searchesFor(Question question) {
         ModelInput input = ModelInput.about(question).withLanguage(question.language());
-        return ask(Purpose.SEARCH_TERMS, settings.current().searchTerms(), input);
+        return ask(Purpose.SEARCH_TERMS, settings.current().searchTerms(), input)
+                .lines()
+                .map(String::strip)
+                .filter(line -> !line.isEmpty())
+                .distinct()
+                .limit(MOST_SEARCHES)
+                .toList();
     }
 
     @Override
@@ -66,8 +75,11 @@ public class ModelJobs implements MentionClassifier, SearchTermFinder, ReplyWrit
                 .filter(text -> !isDeclined(text));
     }
 
+    /** Some models explain themselves first and put the word on a line of its own at the end. */
     private static boolean isDeclined(String answer) {
-        return answer.toUpperCase(Locale.ROOT).startsWith(DECLINED);
+        String shouted = answer.toUpperCase(Locale.ROOT);
+        return shouted.startsWith(DECLINED)
+                || shouted.lines().anyMatch(line -> line.strip().equals(DECLINED));
     }
 
     private String ask(Purpose purpose, ModelSettings.Job job, ModelInput input) {

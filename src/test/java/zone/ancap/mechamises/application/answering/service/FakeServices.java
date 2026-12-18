@@ -63,6 +63,9 @@ class FakeServices
     Optional<String> limitReached = Optional.empty();
     List<Source> sources = List.of(new Source("Power and Market", "Taxation is a coercive levy."));
     Language languageSearched;
+    List<String> searches = List.of("taxation theft");
+    String searchThatFails;
+    final Map<String, List<Source>> sourcesBySearch = new HashMap<>();
 
     @Override
     public boolean isSerious(Question opening) {
@@ -72,12 +75,12 @@ class FakeServices
     }
 
     @Override
-    public String searchTermsFor(Question question) {
+    public List<String> searchesFor(Question question) {
         if (modelIsDown) {
             throw new ServiceUnavailableException("model", null);
         }
         paidCalls.add("find search terms");
-        return "taxation theft";
+        return searches;
     }
 
     java.util.EnumSet<Language> available = java.util.EnumSet.allOf(Language.class);
@@ -93,9 +96,10 @@ class FakeServices
 
     @Override
     public List<Source> find(String searchTerms, Language language) {
-        if (language == failsDuringSearch) throw new Literature.Outage(language, null);
+        if (language == failsDuringSearch || searchTerms.equals(searchThatFails))
+            throw new Literature.Outage(language, null);
         languageSearched = language;
-        return sources;
+        return sourcesBySearch.getOrDefault(searchTerms, sources);
     }
 
     @Override
