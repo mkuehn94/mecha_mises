@@ -136,13 +136,28 @@ class OpenAiLanguageModelTest {
         assertThat(output).contains("WARN", "budget");
     }
 
-    @Test
-    void reportsARefusedRequestWithoutTryingAgain() {
-        status = 503;
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "400,parameters",
+        "401,API key",
+        "402,credit",
+        "403,permissions",
+        "404,model ID",
+        "422,parameters",
+        "429,quota",
+        "503,Provider"
+    })
+    void reportsOnlySafeStatusAndGuidance(int code, String hint, CapturedOutput output) {
+        status = code;
         body = """
-                {"error":{"type":"server_error","message":"All sellers are unhealthy."}}""";
-
-        assertUnavailable();
+                {"error":{"type":"server_error","message":"private response containing a secret"}}""";
+        assertThatThrownBy(() -> model.complete(REQUEST))
+                .isInstanceOf(ModelUnavailableException.class)
+                .hasMessageContaining("HTTP " + code)
+                .hasMessageContaining(hint)
+                .hasMessageNotContaining("secret")
+                .hasNoCause();
+        assertThat(output).doesNotContain("private response");
         assertThat(requests).hasSize(1);
     }
 
@@ -164,7 +179,7 @@ class OpenAiLanguageModelTest {
                 "total_tokens":1027,"cost":0.000003},"surplus":{"provider":"google"}}""";
 
         assertIncomplete("0.000003");
-        assertThat(output).contains("WARN", "\"provider\":\"google\"", "*   User post");
+        assertThat(output).contains("WARN").doesNotContain("google", "User post");
     }
 
     @Test

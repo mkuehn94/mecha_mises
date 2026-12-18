@@ -77,7 +77,8 @@ public class ModelJobs implements MentionClassifier, SearchTermFinder, ReplyWrit
             return ScopedValue.where(QueryContext.MODEL, job.model())
                     .call(() -> model.complete(request).text().strip());
         } catch (ModelUnavailableException e) {
-            throw new ServiceUnavailableException("language model (" + purpose + ")", e);
+            throw new ServiceUnavailableException(
+                    "language model (" + purpose + ") · " + job.model() + " · " + e.getMessage(), e);
         }
     }
 }

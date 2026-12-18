@@ -116,7 +116,7 @@ class ModelJobsTest {
 
         assertThatThrownBy(() -> broken.searchTermsFor(QUESTION))
                 .isInstanceOf(ServiceUnavailableException.class)
-                .hasMessage("Unavailable: language model (SEARCH_TERMS)");
+                .hasMessage("Unavailable: language model (SEARCH_TERMS) · medium-model · down");
     }
 
     private Completion answer(ModelRequest request) {

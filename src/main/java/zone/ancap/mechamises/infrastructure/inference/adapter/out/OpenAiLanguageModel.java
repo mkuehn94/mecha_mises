@@ -1,6 +1,7 @@
 package zone.ancap.mechamises.infrastructure.inference.adapter.out;
 
 import com.openai.core.JsonValue;
+import com.openai.errors.OpenAIServiceException;
 import com.openai.models.completions.CompletionUsage;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -62,7 +63,7 @@ public class OpenAiLanguageModel implements LanguageModel {
 
     @Override
     public Completion complete(ModelRequest request) {
-        Completion completion = toCompletion(call(request), request);
+        Completion completion = toCompletion(call(request));
         log.info(
                 "{} by {}: {} tokens in, {} tokens out, ${}",
                 request.purpose(),
@@ -88,14 +89,36 @@ public class OpenAiLanguageModel implements LanguageModel {
         } catch (IncompleteAnswerException e) {
             throw e;
         } catch (RuntimeException e) {
-            // The client reports network, login, balance and protocol problems as various unchecked exceptions.
-            throw new ModelUnavailableException("The model service did not answer for " + request.model(), e);
+            throw new ModelUnavailableException(diagnostic(e));
         }
     }
 
-    private static Completion toCompletion(ChatResponse response, ModelRequest request) {
+    // SDK messages may include credentials, user text or the entire response.
+    private static String diagnostic(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof OpenAIServiceException service) return refusal(service.statusCode());
+            if (cause instanceof java.net.SocketTimeoutException) return "Provider timeout";
+            if (cause instanceof java.io.IOException) return "Connection failed. Check provider URL and network";
+        }
+        return "Invalid chat completion. Check model compatibility";
+    }
+
+    private static String refusal(int status) {
+        String hint = switch (status) {
+            case 400, 422 -> "Check model and request parameters";
+            case 401 -> "Check provider API key";
+            case 402 -> "Check provider credit";
+            case 403 -> "Check model access and key permissions";
+            case 404 -> "Check base URL and model ID";
+            case 429 -> "Check rate limit and quota";
+            default -> "Provider rejected request";
+        };
+        return "HTTP " + status + " · " + hint;
+    }
+
+    private static Completion toCompletion(ChatResponse response) {
         if (response.getResult() == null) {
-            throw new ModelUnavailableException("The model service sent no answer for " + request.model());
+            throw new ModelUnavailableException("Provider returned no answer");
         }
         String text = response.getResult().getOutput().getText();
         Usage usage = response.getMetadata().getUsage();

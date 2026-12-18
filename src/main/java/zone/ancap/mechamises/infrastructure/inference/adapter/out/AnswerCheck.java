@@ -11,16 +11,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import zone.ancap.mechamises.application.inference.service.IncompleteAnswerException;
 
-/**
- * Refuses answers that broke off. The model service reports them as a success, and only the raw answer shows which
- * provider sent them, so they are logged here, before the client library takes them apart.
- */
+/** Detect incomplete completions before the SDK discards the raw finish reason. */
 public class AnswerCheck implements Interceptor {
 
     private static final Logger log = LoggerFactory.getLogger(AnswerCheck.class);
 
     private static final long MOST_BYTES = 1_000_000;
-    private static final int MOST_LOGGED_CHARACTERS = 4000;
 
     private final JsonMapper json = new JsonMapper();
 
@@ -45,9 +41,11 @@ public class AnswerCheck implements Interceptor {
         if (choice.isMissingNode() || isComplete(choice)) {
             return;
         }
-        log.warn("An answer of the model service broke off: {}", shortened(body));
+        log.warn("The model service returned an incomplete answer");
         throw new IncompleteAnswerException(
-                "The model service sent an incomplete answer, finish_reason: " + choice.path("finish_reason"),
+                "length".equals(choice.path("finish_reason").asString(""))
+                        ? "Model reached its output limit"
+                        : "Incomplete model response",
                 answer.at("/usage/cost").asDecimal(BigDecimal.ZERO));
     }
 
@@ -62,14 +60,5 @@ public class AnswerCheck implements Interceptor {
         } catch (JacksonException e) {
             return json.missingNode();
         }
-    }
-
-    /** Leaves out the middle, because the interesting parts are at both ends. */
-    private static String shortened(String body) {
-        if (body.length() <= MOST_LOGGED_CHARACTERS) {
-            return body;
-        }
-        int half = MOST_LOGGED_CHARACTERS / 2;
-        return body.substring(0, half) + " [...] " + body.substring(body.length() - half);
     }
 }
