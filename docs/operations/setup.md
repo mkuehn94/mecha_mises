@@ -6,7 +6,7 @@
    (Surplus Intelligence defaults to `https://api.surplusintelligence.ai/v1`), key and timeout.
    Set `TOKEN_ENCRYPTION_KEY` (at least 32 characters) on the server to store provider keys.
    Changing the URL requires entering a new key or clearing the old one.
-   Configure **Model assignments**, **MCP wikis** and spending limits. Use **Test chat** before connecting X.
+   Configure **Model assignments**, **Wikis · REST & MCP** and spending limits. Use **Test chat** before connecting X.
    It uses the configured models and knowledge sources and may incur costs. It never calls X.
 3. Connect X and choose the mode under **Operation**. In semi-automatic mode you can edit,
    publish or reject drafts. Full automation can publish publicly without manual review.
@@ -17,6 +17,12 @@
 For headless administration see [API keys and CLI](../API.md) and [OpenAPI](../openapi.yaml).
 Before enabling automation, set up [independent outage monitoring](../../deploy/monitor/README.md)
 and rehearse [backup and recovery](../operations/recovery.md).
+
+## Wiki connections
+
+Configure German and English separately. Each language can use REST and MCP together. Existing MCP settings remain active. To add REST, open its card, verify the [directory URL](https://wikis.moltrepublic.ai/), enter the wiki key, enable and save. Test `GET health` and `POST search`. The [REST guide](https://wikis.moltrepublic.ai/rest.html) explains the request format.
+
+REST takes priority. A temporary outage restarts the entire lookup once on the same language’s enabled MCP connection. Empty results and invalid credentials do not trigger fallback. Manual probes only call the selected connection. Keys are stored separately and never copied to a new URL.
 
 ## Model providers
 
@@ -40,7 +46,7 @@ behavior, budgets, models and wiki connections are available in the UI and API.
 | `MECHA_MISES_DATABASE`     | `mecha-mises.db` | Database file; `/data/mecha-mises.db` in the container |
 | `ADMIN_USERNAME`           | `admin`        | Name of the first account                           |
 | `ADMIN_PASSWORD`           |                | Its password, at least 12 characters. Used only while there is no account yet |
-| `WIKI_API_KEY`             |                | Key for the wikis                                   |
+| `WIKI_API_KEY`             |                | Default key for configured MCP URLs                                   |
 | `ADMIN_TOTP_SECRET` | | Optional second factor for the single operator. Supply a private 32-character Base32 seed. |
 | `INFERENCE_API_KEY`        |                | Key for the model service                           |
 | `MECHA_MISES_PUBLIC_URL`   | `https://ancap.zone/mecha_mises` | Public address. X sends the operator back to `/x/callback` below it |

@@ -84,7 +84,7 @@ Bei jedem Branch-Push, Pull Request und Release-Tag müssen CI und Release über
 
 Jede bestehende und künftige Admin-Funktion erhält gleichzeitig eine versionierte JSON-API unter `/mecha_mises/api/v1`. UI und REST nutzen dieselben Anwendungsfälle, Berechtigungen, Validierungen und Audit-Einträge. Headless-Clients brauchen keine Browser-Sitzung.
 
-- **Umfang.** Alle Anzeigen und Aktionen einschließlich Diagrammdaten, Meldungen, Queues, Polls, Verarbeitungsschritten, Grenzfällen, Entwurfsbearbeitung, Versand, Nachprüfung, Historie, Kontoverbindung, Betriebsmodus, Notstopp, Einstellungen, Persona, Modellen, MCP-Tests, Protokollen und Schlüsselverwaltung.
+- **Umfang.** Alle Anzeigen und Aktionen einschließlich Diagrammdaten, Meldungen, Queues, Polls, Verarbeitungsschritten, Grenzfällen, Entwurfsbearbeitung, Versand, Nachprüfung, Historie, Kontoverbindung, Betriebsmodus, Notstopp, Einstellungen, Persona, Modellen, Wiki-Tests, Protokollen und Schlüsselverwaltung.
 - **Eigener Tab „API-Schlüssel“.** Schlüssel benennen, erzeugen, Rechte und Ablaufdatum festlegen, rotieren und sofort widerrufen. Liste mit Präfix, Status, Ersteller, Erstellungsdatum und letzter Nutzung. Den vollständigen Schlüssel nur bei der Ausgabe anzeigen. Diese Schlüssel getrennt von den Zugangsdaten externer Anbieter verwalten.
 - **Zugriff.** Alle Admin-REST-Endpunkte verlangen einen gültigen Schlüssel im Header `Authorization: Bearer <key>` über HTTPS im Betrieb. Nur einen Prüfwert speichern. Keine Schlüssel in URLs, Logs oder späteren Antworten. Fehlende, abgelaufene und widerrufene Schlüssel mit 401 ablehnen, fehlende Rechte mit 403.
 - **Rechte.** Lesen, Entwürfe bearbeiten, veröffentlichen, Betrieb steuern, Konfiguration ändern und Schlüssel verwalten getrennt vergeben. Standardmäßig nur Lesen. Schlüsselverwaltung ausdrücklich freischalten. Kein Schlüssel darf weitergehende Rechte oder längere Gültigkeit delegieren. Aktionen mit Schlüssel-ID protokollieren.
@@ -113,7 +113,7 @@ Fragen wie auf X stellen und die Antwort im selben Chat lesen, auch ohne verbund
 - **Produktiver Ablauf.** Lokale Mention direkt in die reguläre Verarbeitung einspeisen. Dieselben Regeln für Triage, Sprachwahl, Klassifikation, Suchbegriffe, BM25-Wikis, Persona, Antwortmodell, Validierung und Grenzfälle verwenden. Keine parallele Chat-Promptlogik. Im Chat den aktuellen Schritt und bei ausbleibender Antwort den Grund anzeigen.
 - **Freigabe.** In Vollautomatik erscheint die fertige Antwort direkt im Chat. In Halbautomatik kann der Admin den Entwurf im Chat bearbeiten und mit „Im Testchat antworten“ freigeben. Grenzfälle mit demselben Prüfmodell oder manuell im Testbereich bearbeiten.
 - **Kein X-Zugriff.** Lokale Adapter ersetzen Einlesen, Veröffentlichung und Nachprüfung. Keine X-Kontoprüfung, Token-Erneuerung, Postabfrage oder sonstige X-Anfrage aus dem Testablauf. Testläufe dauerhaft kennzeichnen und getrennt speichern. Auch nach Neustart, Wiederholung, Konto- oder Moduswechsel darf kein Test in die echte Versandqueue gelangen. Das unabhängige Live-Polling lässt sich separat pausieren.
-- **Kosten und Diagnose.** Hinweis im Chat auf echte LLM- und Wiki-Aufrufe. Tatsächliche Kosten als Testkosten kennzeichnen und auf das globale Budget anrechnen. Keine X-Kosten. Autorenlimits und Entwurfszähler getrennt führen. Pro Nachricht Verarbeitungsschritte, MCP-Abfragen, Quellen, Modell, Laufzeit und Kosten aufklappbar anzeigen. Testdaten aus Live-Statistiken heraushalten.
+- **Kosten und Diagnose.** Hinweis im Chat auf echte LLM- und Wiki-Aufrufe. Tatsächliche Kosten als Testkosten kennzeichnen und auf das globale Budget anrechnen. Keine X-Kosten. Autorenlimits und Entwurfszähler getrennt führen. Pro Nachricht Verarbeitungsschritte, Wiki-Abfragen, Quellen, Modell, Laufzeit und Kosten aufklappbar anzeigen. Testdaten aus Live-Statistiken heraushalten.
 - **REST und Abnahme.** Unterhaltungen, Nachrichten, Status, Verlauf und Freigabe auch per geschützter REST-API anbieten. Tests mit deaktiviertem Live-Polling und überwachtem HTTP-Verkehr müssen für beide Modi, Rückfragen, Grenzfälle, Fehler und Wiederholungen null X-Anfragen nachweisen. Mit identischen Eingaben und simulierten Dienstantworten die Modell- und Wiki-Aufrufe mit dem produktiven Ablauf vergleichen.
 
 ## 1. Betriebsübersicht für den Admin
@@ -191,22 +191,23 @@ Klick oder Enter öffnet das Diagramm groß in einem Dialog mit exakten Werten, 
 
 Statistiken lokal aus SQLite für das aktive Konto berechnen. Globale Budgetwerte ausdrücklich kennzeichnen. Fehlende Historie von echten Nullwerten unterscheiden. Bei automatischer Aktualisierung Zeitraum und geöffnete Detailansicht beibehalten. Auf Desktop und Mobilgeräten mit leeren und befüllten Zeiträumen testen.
 
-### MCP-Server und BM25-Abfragen
+### REST, MCP und BM25-Abfragen
 
-Im Admin-Menü führt „MCP & Wikis“ zu zwei getrennt konfigurierbaren Verbindungen. Die Sprache der Frage bestimmt das Wiki. Die UI zeigt diese Entscheidung auch im Verlauf der Mention.
+Unter **KI & Wissen → Wikis · REST & MCP** sind pro Sprache zwei Verbindungen unabhängig konfigurierbar. Bestehende Einstellungen und Abfragen bleiben MCP zugeordnet. REST wird je Sprache ausdrücklich aktiviert und erhält dann Vorrang. Ziele und Schlüssel bleiben getrennt.
 
-| BM25-Wiki | Bisheriger Endpunkt |
-|---|---|
-| Deutsch | https://liberty-wiki-de.moltrepublic.ai/mcp |
-| Englisch | https://liberty-wiki-en.moltrepublic.ai/mcp |
+| BM25-Wiki | REST | MCP |
+|---|---|---|
+| Deutsch | https://liberty-wiki-de.moltrepublic.ai/api/v1/ | https://liberty-wiki-de.moltrepublic.ai/mcp |
+| Englisch | https://liberty-wiki-en.moltrepublic.ai/api/v1/ | https://liberty-wiki-en.moltrepublic.ai/mcp |
 
-- **Anbindung anzeigen.** Je Server aktive URL, Sprache, MCP über Streamable HTTP, Bearer-Authentifizierung, Timeout, verfügbare und verwendete Tools, Zeitpunkt und Dauer des letzten Tests, letzter Erfolg und letzter Fehler. Heute öffnet der Client pro Aufruf eine Verbindung. Ping und funktionierende Suche getrennt ausweisen.
+- **Priorität.** Bei Verbindungsfehlern, Indexaufbau, HTTP 408, 429 oder 5xx die gesamte Abfrage höchstens einmal über aktives MCP derselben Sprache wiederholen. Keine Ersatzsuche bei null Treffern, ungültigen Zugangsdaten oder Eingabefehlern. Manuelle Tests prüfen ausschließlich das gewählte Ziel.
+- **Anbindung.** REST nutzt `GET health`, `POST search` und `GET page` gemäß [MoltRepublic](https://wikis.moltrepublic.ai/rest.html). Maximal 50 Treffer pro Seite, bis zu 100 pro Suche. MCP verwendet Streamable HTTP. Beide authentifizieren per Bearer und protokollieren das tatsächlich verwendete Protokoll.
 - **Zur Laufzeit konfigurieren.** Je Wiki Aktivierung, HTTPS-Endpunkt, Schlüssel, Timeout, Trefferlimit, maximale Passagen und ignorierte Überschriften bearbeiten. Den bisherigen gemeinsamen Schlüssel als Startwert unterstützen. Neue Schlüssel verschlüsselt speichern, nur den Konfigurationsstatus anzeigen. Bei Zielwechsel keinen bisherigen Schlüssel automatisch mitsenden.
 - **Testen.** Verbindung prüfen, Tools erkennen, eigene Testsuche ausführen und einen Treffer öffnen. Testaufrufe kennzeichnen. Ergebnisse vor dem Speichern prüfen können. Laufende Suchen behalten ihre Konfiguration.
 - **Abfrageprotokoll.** Alle Aufrufe ab Beginn der Protokollierung live anzeigen. Nach Zeitraum, Server, Tool, Status und Mention filtern. Pings separat einblendbar. Pro Aufruf Startzeit, tatsächlichen Endpunkt, Dauer, Versuch, Status und bereinigten Fehler speichern. Keine Zugangsdaten protokollieren.
 - **Suchweg nachvollziehen.** Bei `wiki_search` den tatsächlich gesendeten Suchtext und `limit`, die Treffer in Rangfolge, BM25-Scores sofern geliefert und den gemeldeten Indexzustand anzeigen. Bei `wiki_get` den angeforderten Pfad und die daraus ausgewählten Passagen zeigen. Von der Mention zur Abfrage und zurück verlinken. Leere Trefferlisten, Indexaufbau und Verbindungsfehler unterscheiden.
 - **Teilbetrieb.** Bisher blockiert ein fehlgeschlagener Wiki-Ping die gesamte Polling-Runde. Bei Ausfall eines Wikis die betroffene Sprache mit sichtbarem Grund zurückstellen und die andere weiterverarbeiten. Sind beide nicht verfügbar, kostenpflichtiges Lesen pausieren.
-- **Abnahme.** Beide Sprachwege mit simulierten MCP-Servern prüfen. Angezeigte Parameter mit den tatsächlich empfangenen Anfragen vergleichen. Konfigurationswechsel ohne Neustart, Teilausfall und Geheimhaltung der Schlüssel testen.
+- **Abnahme.** Beide Sprachwege mit simulierten REST- und MCP-Servern prüfen. Angezeigte Parameter mit den tatsächlich empfangenen Anfragen vergleichen. Konfigurationswechsel ohne Neustart, Teilausfall und Geheimhaltung der Schlüssel testen.
 
 ## 2. Ein aktiver X-Account
 

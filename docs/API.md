@@ -68,3 +68,9 @@ GET benötigt `READ`, außer bei der Schlüsselverwaltung. Änderungen mit `vers
 - `python3 docs/check_api.py` (mit PyYAML) gleicht Pfade und Methoden der aktuell verwendeten Spring-Annotationen ab und prüft Pfadparameter, eindeutige Operationsnamen und Referenzen. Der statische Vergleich prüft weder Laufzeitrechte noch die tatsächlichen JSON-Antworten.
 - Bei jedem `mvn verify` vergleicht `ApiContractTest` alle registrierten REST-Routen, Parameter, Eingaben, Erfolgscodes und Rückgabetypen mit OpenAPI. Jede Route durchläuft die echte Filterkette ohne Schlüssel und mit je einem Testschlüssel pro Einzelrecht. Der Test endet vor der Fachaktion.
 - Alle GET-Antworten werden zusätzlich mit MockMvc und einer lokalen Testdatenbank gegen das Schema geprüft. Der Modellkatalog ist simuliert. Für Schreiboperationen gibt es ergänzende fachliche Tests. Externe Dienste werden im Vertragstest nicht aufgerufen.
+
+## Wiki-Verbindungen
+
+`GET /api/v1/wikis` liefert die vier Verbindungen mit `server.language` (DE, EN) und `server.protocol` (REST, MCP). Die Version gilt nur für die gewählte Kombination. Beim Schreiben über `POST /api/v1/wikis` liegen `protocol` und `language` direkt im Anfrageobjekt. Für ältere Clients gilt ohne Protokoll MCP. Die vollständigen Felder stehen in [WikiForm](openapi.yaml).
+
+`SAVE` speichert eine Verbindung. `PING`, `SEARCH` und `PAGE` testen genau diese Verbindung. `TOOLS` gibt es nur für MCP. Bei REST entsprechen die Einträge `ping`, `wiki_search` und `wiki_get` den Aktionen `GET health`, `POST search` und `GET page`. Das Protokoll steht bei jeder Abfrage im Feld `protocol`.
