@@ -1,6 +1,7 @@
 package zone.ancap.mechamises.infrastructure.admin.config;
 
 import java.time.Clock;
+import java.util.UUID;
 import org.jdbi.v3.core.Jdbi;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -8,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.RememberMeAuthenticationProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -23,6 +25,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.rememberme.RememberMeAuthenticationFilter;
 import org.springframework.security.web.savedrequest.DefaultSavedRequest;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import zone.ancap.mechamises.application.admin.port.out.Accounts;
@@ -30,7 +33,9 @@ import zone.ancap.mechamises.application.admin.service.LoginThrottle;
 import zone.ancap.mechamises.application.admin.service.ManageKeys;
 import zone.ancap.mechamises.infrastructure.admin.adapter.in.ApiAuthentication;
 import zone.ancap.mechamises.infrastructure.admin.adapter.in.LoginThrottleFilter;
+import zone.ancap.mechamises.infrastructure.admin.adapter.in.StaySignedIn;
 import zone.ancap.mechamises.infrastructure.admin.adapter.out.JdbiApiKeys;
+import zone.ancap.mechamises.infrastructure.admin.adapter.out.JdbiRememberedLogins;
 
 /** Everything needs a login, except the login page itself and the health check. */
 @Configuration
@@ -88,9 +93,15 @@ public class SecurityConfiguration {
     }
 
     @Bean
+    JdbiRememberedLogins rememberedLogins(Jdbi db) {
+        return new JdbiRememberedLogins(db, Clock.systemUTC());
+    }
+
+    @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             LoginThrottle throttle,
+            JdbiRememberedLogins logins,
             SecondFactor factor,
             UserDetailsService users,
             PasswordEncoder encoder)
@@ -106,7 +117,10 @@ public class SecurityConfiguration {
             }
         };
         passwords.setPasswordEncoder(encoder);
-        return http.authenticationManager(new ProviderManager(passwords))
+        // The filter is deliberately no bean: Spring Boot would run a filter bean a second time outside this chain.
+        String key = UUID.randomUUID().toString();
+        var stay = new StaySignedIn(logins, users, key);
+        return http.authenticationManager(new ProviderManager(passwords, new RememberMeAuthenticationProvider(key)))
                 .authorizeHttpRequests(
                         requests -> requests.requestMatchers("/login", "/mises.webp", "/style.css", "/actuator/health")
                                 .permitAll()
@@ -116,6 +130,8 @@ public class SecurityConfiguration {
                         .authenticationDetailsSource(request -> new LoginCode(request.getParameter("code")))
                         .successHandler(clearing(throttle))
                         .permitAll())
+                .rememberMe(remember -> remember.rememberMeServices(stay).key(key))
+                .addFilterBefore(stay, RememberMeAuthenticationFilter.class)
                 .addFilterBefore(new LoginThrottleFilter(throttle), UsernamePasswordAuthenticationFilter.class)
                 .logout(logout -> logout.permitAll())
                 .build();

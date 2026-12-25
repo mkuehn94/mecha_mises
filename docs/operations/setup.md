@@ -63,3 +63,10 @@ using [TOTP](https://www.rfc-editor.org/rfc/rfc6238.html), SHA-1, six digits and
 period. Keep a separate offline recovery copy. Restart the service and test the login.
 To recover, replace the seed on the host and restart. Without this setting, the browser
 uses password login. REST access remains separately protected by scoped bearer keys.
+
+### Staying signed in
+
+A browser that signed in stays signed in for seven days after its last request, across restarts,
+releases and closed browser windows. Every request starts the seven days anew, including the automatic
+updates of an open page. The code of the second factor is therefore asked for only at the next real login.
+Log out on devices you do not control. The database stores only a digest of the browser's token.
