@@ -6,7 +6,8 @@
    (Surplus Intelligence defaults to `https://api.surplusintelligence.ai/v1`), key and timeout.
    Set `TOKEN_ENCRYPTION_KEY` (at least 32 characters) on the server to store provider keys.
    Changing the URL requires entering a new key or clearing the old one.
-   Configure **Model assignments**, **Wikis · REST & MCP** and spending limits. Use **Test chat** before connecting X.
+   Configure **Model assignments**, **Wikis · REST & MCP** and spending limits.
+   The bundled prompts are minimal placeholders. Write your own under **Model assignments** and **Persona** before going live. Use **Test chat** before connecting X.
    It uses the configured models and knowledge sources and may incur costs. It never calls X.
 3. Connect X and choose the mode under **Operation**. In semi-automatic mode you can edit,
    publish or reject drafts. Full automation can publish publicly without manual review.

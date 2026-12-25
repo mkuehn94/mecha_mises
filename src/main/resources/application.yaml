@@ -47,6 +47,7 @@ mecha-mises:
     # The service passes each request on to one of several providers. Google often breaks off in the middle of an answer.
     blocked-providers: google
   # Each job has its own model and prompt, so that each can be changed on its own.
+  # The prompt files are minimal starting points. Operators keep their real texts in the database, through the admin UI.
   models:
     classification:
       model: openai-gpt-oss-120b
